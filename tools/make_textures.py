@@ -6,6 +6,9 @@ Deterministic: fixed seeds, palette PNGs without metadata (same bytes with
 the same NumPy, Pillow and zlib). The outputs are committed: run it only to
 change them, then rebuild the worlds (tools/build_worlds.py).
 
+Also the detail tiles of the ground families (<family>_detail.png and its
+normal map), for the elevation maps.
+
 Usage: tools/make_textures.py [family ...]
 """
 import sys
@@ -20,7 +23,18 @@ from mvsim_lio import textures  # noqa: E402
 def main():
     out = ROOT / textures.TILE_DIR
     out.mkdir(parents=True, exist_ok=True)
-    for fam in sys.argv[1:] or list(textures.TILES):
+    for fam in sys.argv[1:] or list(textures.TILES) + list(textures.DETAILS):
+        if fam not in textures.TILES:
+            # Detail tile of a ground family:
+            d = textures.DETAILS[fam]
+            img, normal = textures.make_detail(fam)
+            path = out / textures.detail_file(fam)
+            npath = out / textures.detail_file(fam, normal=True)
+            img.save(path, optimize=True)
+            normal.save(npath, optimize=True)
+            print(f'{path.relative_to(ROOT)}: detail, {d.size:g} m, {d.px} px, '
+                  f'{path.stat().st_size / 1e6:.2f} MB (normal map {npath.stat().st_size / 1e6:.2f} MB)')
+            continue
         t = textures.TILES[fam]
         for v in range(t.variants):
             albedo, normal = textures.make_tile(fam, v)

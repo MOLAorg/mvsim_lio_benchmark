@@ -1293,6 +1293,108 @@ def ground_rocky(X, Y, rgb, hm, res, seed):
 
 GROUNDS = {'grass': ground_grass, 'forest_floor': ground_forest_floor, 'rocky': ground_rocky}
 
+
+# ---------------------------------------------------------------------------
+# Detail tiles of the grounds: small seamless tiles repeated over a terrain on
+# top of its ground texture (MVSim <detail_texture>: the ground color times
+# 2 * value / 255), for sharp images within a few meters of the cameras, where
+# the ground texture pixels (5 to 12.5 cm) are too coarse. Gray around 128
+# (mean luminance 128, so the brightness is kept) with faint tints, and a
+# normal map at half the resolution. Detail tiles do not change the ground texture of the release.
+
+@dataclass(frozen=True)
+class DetailTile:
+    size: float  # repeat size [m] along X and Y
+    px: int  # image size [px] per side
+    draw: object  # draw(canvas)
+
+
+def detail_grass(c):
+    """Grass seen up close: blades in several shades, dry blades, soil
+    specks and small pebbles. Relief: raised blades and pebbles."""
+    rng = c.rng
+    c.modulate(0.3, 0.08)
+    c.speckles(3000, (0.001, 0.003), [(80, 72, 60), (100, 90, 74)], alpha=200, z=-0.5)  # soil
+    for _ in range(9000):  # blades
+        x, y = c.rand_xy()
+        a = rng.uniform(0, 2 * math.pi)
+        n = rng.uniform(0.02, 0.06)
+        k = rng.uniform(0.75, 1.3)
+        col = (int(118 * k), int(140 * k), int(110 * k)) if rng.random() < 0.85 else \
+            (int(150 * k), int(140 * k), int(110 * k))  # dry
+        c.line([(x, y), (x + n * math.cos(a), y + n * math.sin(a))], col,
+               rng.uniform(0.0012, 0.0025), z=rng.uniform(1.0, 3.0))
+    c.grit(150, (0.002, 0.006), (130, 126, 118), (0.7, 1.2), z=(1.5, 4.0))  # pebbles
+
+
+def detail_forest_floor(c):
+    """Forest floor up close: leaf fragments, needles, twigs, moss tufts and
+    soil specks. Relief: raised leaves, twigs and moss."""
+    rng = c.rng
+    c.modulate(0.25, 0.1)
+    c.speckles(3000, (0.001, 0.003), [(90, 80, 70), (70, 64, 58)], alpha=210, z=-0.5)  # soil
+    for _ in range(1500):  # leaf fragments
+        x, y = c.rand_xy()
+        r = rng.uniform(0.006, 0.02)
+        k = rng.uniform(0.7, 1.35)
+        c.ellipse(x, y, r, r * rng.uniform(0.4, 0.8),
+                  fill=(int(140 * k), int(122 * k), int(100 * k)), z=rng.uniform(0.5, 2.0))
+    for _ in range(4000):  # needles
+        x, y = c.rand_xy()
+        a = rng.uniform(0, 2 * math.pi)
+        n = rng.uniform(0.02, 0.05)
+        k = rng.uniform(0.7, 1.3)
+        c.line([(x, y), (x + n * math.cos(a), y + n * math.sin(a))],
+               (int(150 * k), int(124 * k), int(96 * k)), 0.0012, z=1.0)
+    for _ in range(60):  # twigs
+        x, y = c.rand_xy()
+        a = rng.uniform(0, 2 * math.pi)
+        n = rng.uniform(0.05, 0.2)
+        c.line([(x, y), (x + n * math.cos(a), y + n * math.sin(a))], (96, 82, 70),
+               rng.uniform(0.003, 0.008), z=rng.uniform(3.0, 6.0))
+    c.grit(400, (0.004, 0.012), (112, 132, 104), (0.8, 1.2), z=(1.0, 3.0))  # moss tufts
+
+
+def detail_rocky(c):
+    """Dry rough ground up close: gravel and grit in several shades, dust and
+    fine cracks. Relief: raised stones, sunken cracks."""
+    c.modulate(0.3, 0.1)
+    c.speckles(5000, (0.0008, 0.002), [(110, 104, 96), (150, 144, 134)], alpha=200)  # dust
+    c.grit(2500, (0.002, 0.006), (128, 124, 118), (0.6, 1.45), z=(1.0, 3.0))  # grit
+    c.grit(500, (0.006, 0.018), (132, 128, 122), (0.65, 1.4), z=(3.0, 8.0))  # stones
+    c.cracks(25, 0.01, (5, 15), (0.0008, 0.002), (96, 90, 82), z=-2.0)
+
+
+# Saturation of the detail tiles relative to their drawing (they modulate the
+# ground color, so strong tints would shift it).
+DETAIL_SATURATION = 0.5
+
+DETAILS = {
+    'grass': DetailTile(1.5, 1536, detail_grass),
+    'forest_floor': DetailTile(1.5, 1536, detail_forest_floor),
+    'rocky': DetailTile(1.5, 1536, detail_rocky),
+}
+
+
+def detail_file(family, normal=False):
+    return f'{family}_detail_normal.png' if normal else f'{family}_detail.png'
+
+
+def make_detail(family):
+    """(detail image, normal map) of a ground family, seeded by its name."""
+    d = DETAILS[family]
+    rng = np.random.default_rng(_hash(f'{family}/detail'))
+    c = Canvas((d.size, d.size), (d.px, d.px), (128, 128, 128), rng,
+               hseed=_hash(f'{family}/detail/relief'))
+    d.draw(c)
+    a = np.asarray(c.img, dtype=np.float64)
+    y = a @ (0.2126, 0.7152, 0.0722)
+    a = y[..., None] + DETAIL_SATURATION * (a - y[..., None])  # faint tints only
+    a *= 128.0 / y.mean()  # keep the ground brightness
+    img = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8))
+    px_mm = 2000.0 * d.size / d.px  # normal map at half the resolution
+    return img, normal_map(downsample(np.asarray(c.hmap), 2, 2), (px_mm, px_mm))
+
 # Pixel size of a ground texture: the finest step of GROUND_RES that keeps it
 # within GROUND_MAX_PX pixels per side.
 GROUND_RES = (0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.5, 1.0)
@@ -1353,6 +1455,19 @@ class Textures:
             fam = self.families.get(name, name)
             tags += self.family_tags(fam, xml, normal_map=False, tag=f'texture_{face}')
         return xml.replace('</block>', tags + '<color>#ffffff</color></block>', 1)
+
+    def detail(self, label):
+        """Detail texture tags of a terrain of class `label`, or ''."""
+        fam = self.family(label)
+        if fam not in DETAILS:
+            return ''
+        d = DETAILS[fam]
+        f, fn = detail_file(fam), detail_file(fam, normal=True)
+        self.used.update((f, fn))
+        return (f'<detail_texture>{self.prefix}/{f}</detail_texture>'
+                f'<detail_texture_size_x>{d.size:g}</detail_texture_size_x>'
+                f'<detail_texture_size_y>{d.size:g}</detail_texture_size_y>'
+                f'<detail_normal_map>{self.prefix}/{fn}</detail_normal_map>')
 
     def ground(self, label):
         """paint(X, Y, rgb, hm, res) of the bare ground of an elevation map of

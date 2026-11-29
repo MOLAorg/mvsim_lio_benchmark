@@ -14,6 +14,9 @@ new instance id (e.g. the trunk and foliage of one tree).
 Textures (rendering only): `to_xml(textures=...)` gives each plane and block
 the tile of its semantic class, and Terrain.texture() paints the ground (textures.py).
 
+Georeference: every world has its origin at GEOREFERENCE, with x east and y
+north, for the GNSS receivers of the camera rig.
+
 Lighting (rendering only): the sun direction and the ambient light of each
 world (World.sun, World.ambient) and its lamps (World.lamp()): point
 lights under the ceiling, optionally with a glowing panel on the ceiling,
@@ -366,9 +369,15 @@ class World:
         out.append('\t<gui><ortho>false</ortho><show_forces>false</show_forces></gui>\n')
         # Lights: rendering only (GUI, screenshots, cameras), not LiDAR or IMU:
         out.extend(self._lights_xml())
+        # Geodetic position of the world origin, for GNSS receivers (ENU along
+        # the world axes):
+        lat, lon, h = GEOREFERENCE
+        out.append(f'\t<georeference><latitude>{lat}</latitude><longitude>{lon}</longitude>'
+                   f'<height>{h}</height></georeference>\n')
         if self.terrain is not None:
             ground = textures is not None and textures.ground(self.terrain.label) is not None
-            out.append(self.terrain.to_xml(textured=ground))
+            detail = textures.detail(self.terrain.label) if textures is not None else ''
+            out.append(self.terrain.to_xml(textured=ground, detail=detail))
         for e, zm, lab in zip(self.elements, self.element_zmin, self.element_label):
             if keep(zm):
                 out.append(textures.element(e, lab) if textures is not None else e)
@@ -388,6 +397,10 @@ class World:
         out.append('</mvsim_world>\n')
         return ''.join(out)
 
+
+# Latitude, longitude [deg] and ellipsoidal height [m] of the origin of every
+# world. GNSS errors do not depend on it (no satellite geometry is modeled).
+GEOREFERENCE = (37.0, -2.5, 50.0)
 
 C_ASPHALT = (58, 61, 66)
 C_MARKING = (225, 225, 215)
@@ -481,14 +494,16 @@ class Terrain:
                     hblock[(block != before).any(axis=-1)] = 0.0
         return (rgb, hm) if relief else rgb
 
-    def to_xml(self, textured=False):
+    def to_xml(self, textured=False, detail=''):
         """textured: the ground texture has a bare-ground layer (see texture()),
-        with a normal map."""
+        with a normal map. detail: detail texture tags (Textures.detail())."""
         rows = ';\n'.join(' '.join(f'{v:.3f}' for v in row) for row in self.Z)
         has_tex = self.paint is not None or textured
         tex = f'\n\t\t<texture_image>{TEXTURE_FILE}</texture_image>' if has_tex else ''
         if textured:
             tex += f'\n\t\t<normal_map_image>{NORMAL_FILE}</normal_map_image>'
+        if detail:
+            tex += f'\n\t\t{detail}'
         return (f'\t<element class="elevation_map">\n\t\t<resolution>{self.res}</resolution>\n'
                 f'\t\t<corner_min_x>{self.xmin}</corner_min_x>\n'
                 f'\t\t<corner_min_y>{self.ymin}</corner_min_y>\n'

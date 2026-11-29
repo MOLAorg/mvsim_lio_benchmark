@@ -41,6 +41,7 @@
 		<point_light><position>317.258 242.993 6.4</position><color>#ffe6c4</color><diffuse>0.55</diffuse><specular>0.17</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>30</range><cast_shadows>false</cast_shadows></point_light>
 		<point_light><position>338.471 264.207 6.4</position><color>#ffe6c4</color><diffuse>0.55</diffuse><specular>0.17</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>30</range><cast_shadows>false</cast_shadows></point_light>
 	</lights>
+	<georeference><latitude>37.0</latitude><longitude>-2.5</longitude><height>50.0</height></georeference>
 	<element class="horizontal_plane"><x_min>-400.0000</x_min><x_max>458.9087</x_max><y_min>-80.0000</y_min><y_max>384.6447</y_max><z>0.0000</z><color>#505050</color><texture>../textures/asphalt_1.png</texture><texture_size_x>32</texture_size_x><texture_size_y>32</texture_size_y><normal_map>../textures/asphalt_1_normal.png</normal_map><cull_face>NONE</cull_face><semantic_class>40</semantic_class></element>
 <block:class name="c0000"><static>true</static><skip_elevation_adjust/><color>#b8b4a8</color><geometry type="box" lx="5.1" ly="0.3" lz="6.1" /></block:class>
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#9a9890</color><geometry type="box" lx="5.05" ly="1.0" lz="0.25" /></block:class>
