@@ -11,8 +11,8 @@ Semantic labels: primitives added inside `with w.semantic('car'):` get that
 class of labels.CLASSES, and those added inside `with w.instance():` share a
 new instance id (e.g. the trunk and foliage of one tree).
 
-Textures (rendering only): `to_xml(textures=...)` gives each plane the tile
-of its semantic class, and Terrain.texture() paints the ground (textures.py).
+Textures (rendering only): `to_xml(textures=...)` gives each plane and block
+the tile of its semantic class, and Terrain.texture() paints the ground (textures.py).
 
 Lighting (rendering only): the sun direction and the ambient light of each
 world (World.sun, World.ambient) and its lamps (World.lamp()): point
@@ -109,6 +109,8 @@ class World:
     footprints: list = field(default_factory=list)
     hidden: list = field(default_factory=list)  # not drawn in top views (roofs, slabs)
     block_zmin: list = field(default_factory=list)  # lowest z of each block (cutaways)
+    block_label: list = field(default_factory=list)  # semantic class of each block
+    block_caps: list = field(default_factory=list)  # whether each block has top/bottom faces
     element_zmin: list = field(default_factory=list)
     element_label: list = field(default_factory=list)  # semantic class of each element
     terrain: object = None
@@ -165,6 +167,9 @@ class World:
         cls = self._class(geom_xml, color)
         x, y, z, yaw, pitch, roll = pose
         self.block_zmin.append(zmin)
+        self.block_label.append(self.label)
+        self.block_caps.append(not any(f'type="{g}"' in geom_xml
+                                       for g in ('sphere', 'ramp', 'semi_cylinder_bump')))
         tag = f'<block name="{name}" class="{cls}">' if name else f'<block class="{cls}">'
         self.blocks.append(
             f'{tag}<init_pose3d>{_n(x)} {_n(y)} {_n(z)} '
@@ -264,7 +269,7 @@ class World:
             f'\t<element class="vertical_plane"><x0>{x0:.4f}</x0><y0>{y0:.4f}</y0>'
             f'<x1>{x1:.4f}</x1><y1>{y1:.4f}</y1><z>{z0:.4f}</z><height>{height:.4f}</height>'
             f'<thickness>{thickness:.4f}</thickness><color>{color}</color>'
-            f'<cull_face>NONE</cull_face>{ops}{self._tags()}</element>\n')
+            f'<cull_face>BACK</cull_face>{ops}{self._tags()}</element>\n')
         self.element_zmin.append(z0)
         self.element_label.append(self.label)
         self.n_prims += 1 + 2 * len(openings)
@@ -347,7 +352,7 @@ class World:
     def to_xml(self, header_comment='', cut_z=None, textures=None):
         """World XML. cut_z: drop everything whose lowest point is above it
         (cutaway renders of indoor worlds; never used for datasets).
-        textures: a textures.Textures to texture the planes and the terrain
+        textures: a textures.Textures to texture the planes, blocks and terrain
         (None: plain colors, and the terrain only if it has paint)."""
         keep = (lambda zmin: True) if cut_z is None else (lambda zmin: zmin < cut_z)
         out = ['<mvsim_world version="1.0">\n']
@@ -370,7 +375,10 @@ class World:
         for geom, cls in self.classes.items():
             out.append(f'<block:class name="{cls}"><static>true</static><skip_elevation_adjust/>'
                        f'{geom}</block:class>\n')
-        out.extend(b for b, zm in zip(self.blocks, self.block_zmin) if keep(zm))
+        out.extend(textures.block(b, lab, caps) if textures is not None else b
+                   for b, zm, lab, caps in zip(self.blocks, self.block_zmin, self.block_label,
+                                               self.block_caps)
+                   if keep(zm))
         # After the other blocks, so that their default names do not change:
         prefix = textures.prefix if textures is not None else TEXTURE_DIR
         out.extend(self._panels_xml(f'{prefix}/{LAMP_MODEL}', keep))

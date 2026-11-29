@@ -188,9 +188,11 @@ procedural textures chosen from their semantic class
 ([`tools/mvsim_lio/textures.py`](tools/mvsim_lio/textures.py); shared tiles in
 `worlds/textures/`, written by `tools/make_textures.py`, and a ground texture
 `terrain.png` per terrain world), with normal maps for the relief (joints,
-cracks, seams, raised fixtures, stones). Blocks (buildings, furniture,
-vehicles, vegetation...) keep plain colors: MVSim cannot texture them yet.
-Textures only affect rendering: the LiDAR and IMU data are the same with and
+cracks, seams, raised fixtures, stones). Blocks of those classes are textured
+too (facades with roofs, tunnel walls, slabs with a ceiling below, curbs;
+no normal maps, which MVSim blocks do not have), which needs an MVSim with
+MRPT/mvsim#202; other blocks (furniture, vehicles, vegetation...) keep plain
+colors. Textures only affect rendering: the LiDAR and IMU data are the same with and
 without them.
 
 Each world also sets its lighting for cameras: the sun direction (30 to 50

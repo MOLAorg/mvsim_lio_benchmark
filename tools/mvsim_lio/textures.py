@@ -3,20 +3,20 @@ on the textured surfaces at many distances, without visible repetition in one
 view. NumPy and Pillow only, no third-party images; deterministic.
 
 Two kinds:
-- Tiles: images repeated every `size` m (12 to 32 m) over the planes
-  (horizontal_plane, vertical_plane), 4 to 8 mm per pixel, with details from
+- Tiles: images repeated every `size` m (8 to 32 m) over the planes
+  (horizontal_plane, vertical_plane) and blocks, 4 to 8 mm per pixel, with details from
   about 1 cm (seen from 0.5 m) to a few m (seen from 40 m). All worlds share
   them, in worlds/textures/ (written by tools/make_textures.py, committed).
-  Each family has seeded variants; a plane gets one from a hash of the world
-  name and its XML, so the choice is deterministic and differs between worlds.
+  Each family has seeded variants; a plane or block gets one from a hash of
+  the world name and its XML, so the choice is deterministic and differs between worlds.
 - Grounds: the texture of an elevation map (terrain.png next to world.xml,
   written by build_worlds.py), painted in world coordinates with a per-world
   seed: it never repeats, but its pixels are 5 to 12.5 cm (one image per
   terrain), so it lacks detail closer than a few m.
 
 The semantic class of a primitive (labels.py) selects its family
-(CLASS_TEXTURES, with per-world THEMES). MVSim cannot texture blocks yet:
-their classes are in the mapping too, ready for when it can.
+(CLASS_TEXTURES, with per-world THEMES). Blocks get no normal maps (MVSim
+does not support them on blocks).
 Rendering only: the LiDAR ray tracer ignores textures.
 """
 import math
@@ -46,11 +46,17 @@ CLASS_TEXTURES = {
     'building': 'facade_brick',
 }
 
+# Top and bottom textures of blocks, by class: a class (with the world theme)
+# or a family. Slabs have a ceiling below, buildings a roof.
+BLOCK_CAPS = {'floor': {'bottom': 'ceiling'}, 'parking': {'bottom': 'ceiling'},
+              'building': {'top': 'roof'}}
+
 # Per-world overrides of CLASS_TEXTURES.
 THEMES = {
     'forest': {'terrain': 'forest_floor'},
     'greenhouse': {'floor': 'greenhouse_floor', 'wall': 'greenhouse_wall'},
-    'parking_garage': {'wall': 'concrete_wall', 'building': 'facade_concrete'},
+    'parking_garage': {'wall': 'concrete_wall', 'building': 'facade_concrete',
+                       'ceiling': 'concrete_ceiling'},
     'rough_terrain': {'terrain': 'rocky'},
     'tunnel': {'wall': 'tunnel_wall', 'ceiling': 'tunnel_wall'},
     'warehouse': {'floor': 'concrete_floor', 'wall': 'concrete_wall', 'ceiling': 'metal_ceiling'},
@@ -828,6 +834,39 @@ def tile_ceiling_tiles(c):
     c.signs(int(rng.integers(1, 3)), (0.12, 0.2), SIGN_STYLES[1:2])
 
 
+def tile_concrete_ceiling(c):
+    """Bare concrete slab seen from below: formwork panel seams and tie holes,
+    stains, cracks, sprinkler pipes, conduits and junction boxes."""
+    rng = c.rng
+    base = c.color
+    c.modulate(2.0, 0.08)
+    c.modulate(0.4, 0.04)
+    _joints(c, 2.0, 1.0, 0.01, shade(base, 0.6), z=-4.0)  # formwork panel seams
+    for x in np.arange(0.5, c.sx, 1.0):  # form-tie holes
+        for y in np.arange(0.5, c.sy, 1.0):
+            if rng.random() < 0.6:
+                c.ellipse(x, y, 0.012, 0.012, fill=shade(base, 0.5), z=-10.0)
+    c.grit(c.count(8000), (0.003, 0.009), base, (0.6, 1.3), z=(-1.5, 0.3))  # pores
+    c.cracks(c.count(8), 0.15, (4, 15), (0.003, 0.008), shade(base, 0.45))
+    c.blotches(c.count(10), (0.3, 1.2), (110, 100, 80), (15, 45))  # water stains
+    c.blotches(c.count(6), (0.2, 0.6), (235, 235, 225), (20, 50))  # efflorescence
+    for _ in range(int(rng.integers(1, 3))):  # sprinkler pipes with heads
+        x = rng.uniform(0, c.sx)
+        c.rect(x, 0, 0.06, c.sy, fill=(180, 35, 30), z=120.0)
+        for y in np.arange(rng.uniform(0, 3), c.sy, 3.0):
+            c.ellipse(x + 0.03, y, 0.04, 0.04, fill=(200, 160, 40), z=135.0)
+    for _ in range(int(rng.integers(3, 6))):  # conduits
+        y = rng.uniform(0, c.sy)
+        d = rng.uniform(0.02, 0.04)
+        c.rect(0, y, c.sx, d, fill=(150, 152, 150), z=1000 * d)
+        for x in np.arange(rng.uniform(0, 1.5), c.sx, 1.5):  # clamps
+            c.rect(x, y - 0.01, 0.02, d + 0.02, fill=(90, 90, 90), z=1000 * d + 5)
+        if rng.random() < 0.6:  # junction box
+            x = rng.uniform(0, c.sx - 0.15)
+            c.rect(x, y - 0.05, 0.15, 0.15, fill=(120, 122, 120), outline=(70, 70, 70),
+                   width=0.01, z=70.0, zo=65.0)
+
+
 def tile_metal_ceiling(c):
     """Industrial roof seen from below: corrugated sheet in panels, purlins,
     skylights, high-bay lamps, sprinkler pipes, ducts and cable trays."""
@@ -865,6 +904,37 @@ def tile_metal_ceiling(c):
             c.rect(x, y, 0.04, 0.6, fill=(140, 142, 145), z=262.0)
     c.grit(6000, (0.004, 0.012), base, (0.6, 1.3))
     c.blotches(20, (0.3, 1.0), (60, 50, 40), (15, 40))
+
+
+def tile_roof(c):
+    """Flat roof seen from above: bitumen membrane strips with gravel and
+    patches, drains, vent pipes, skylights and HVAC units."""
+    rng = c.rng
+    base = c.color
+    c.modulate(2.0, 0.1)
+    for y in np.arange(0, c.sy, 1.0):  # membrane seams
+        c.rect(0, y, c.sx, 0.04, fill=shade(base, 1.25), z=3.0)
+    c.grit(c.count(12000), (0.004, 0.01), (150, 145, 135), (0.6, 1.3), z=(0.0, 3.0))  # gravel
+    c.blotches(c.count(10), (0.3, 1.5), (40, 40, 40), (20, 60))  # dried puddles
+    for _ in range(c.count(2, 4)):  # patches
+        x, y = c.rand_xy()
+        c.rect(x, y, rng.uniform(0.5, 1.5), rng.uniform(0.5, 1.2), fill=shade(base, 0.8), z=4.0)
+    for _ in range(c.count(1, 2)):  # HVAC units with a fan
+        x, y = c.rand_xy()
+        w, h = rng.uniform(1.0, 2.0), rng.uniform(0.8, 1.5)
+        c.rect(x, y, w, h, fill=(175, 178, 180), outline=(110, 110, 112), width=0.03, z=400.0,
+               zo=380.0)
+        c.ellipse(x + w / 2, y + h / 2, 0.3, 0.3, fill=(60, 62, 64), z=380.0)
+    for _ in range(c.count(2, 5)):  # vent pipes
+        x, y = c.rand_xy()
+        c.ellipse(x, y, 0.06, 0.06, fill=(130, 130, 130), outline=(60, 60, 60), width=0.01,
+                  z=300.0)
+    for _ in range(c.count(0.5, 1.5)):  # skylights
+        x, y = c.rand_xy()
+        c.rect(x, y, 1.2, 1.2, fill=(150, 175, 195), outline=(90, 90, 95), width=0.06, z=150.0,
+               zo=160.0)
+    for _ in range(c.count(1, 2)):  # drains
+        c.grate(*c.rand_xy(), 0.3, 0.3, (40, 40, 40))
 
 
 def tile_tunnel_wall(c):
@@ -977,7 +1047,10 @@ TILES = {
                           'ceiling'),
     'metal_ceiling': Tile((16, 16), (2048, 2048), 1, (176, 180, 184), tile_metal_ceiling,
                           'ceiling'),
-    # Not used by any plane yet (MVSim cannot texture blocks):
+    'concrete_ceiling': Tile((16, 16), (2048, 2048), 1, (150, 150, 146), tile_concrete_ceiling,
+                             'ceiling'),
+    # Blocks only (tunnel walls, facades and roofs):
+    'roof': Tile((16, 16), (2048, 2048), 1, (72, 72, 74), tile_roof),
     'tunnel_wall': Tile((12, 12), (2048, 2048), 1, (160, 156, 148), tile_tunnel_wall, 'wall'),
     'facade_brick': Tile((8, 8), (2048, 2048), 1, (150, 80, 60), tile_facade_brick, 'wall'),
     'facade_concrete': Tile((8, 8), (2048, 2048), 1, (170, 168, 160), tile_facade_concrete, 'wall'),
@@ -1031,22 +1104,16 @@ def normal_map(h, px_mm, wrap=True):
 
 def make_tile(family, variant):
     """One tile: (albedo as a palette image, normal map), from seeds of its
-    name, for MVSim's planes:
-    - walls: both images upside down (MVSim maps the first image row to the
-      wall base), and the relief inverted: the triangles of both faces of a
-      vertical_plane have their normal into the wall, and the shader flips
-      the whole normal (normal map included) to face the camera.
-    - ceilings: relief drawn as seen from below, inverted for the same reason
-      (the plane normal is +z)."""
+    name, for MVSim's planes. Walls show it as drawn. Ceilings are drawn as
+    seen from below, but horizontal planes face +z: seen from below, they
+    show the image mirrored and the relief inverted, so both are undone."""
     t = TILES[family]
     rng = np.random.default_rng(_hash(f'{family}/{variant}'))
     c = Canvas(t.size, t.px, t.color, rng, variant, hseed=_hash(f'{family}/{variant}/relief'))
     t.draw(c)
     img, h = c.img, np.asarray(c.hmap)
-    if t.on in ('wall', 'ceiling'):
-        h = -h
-    if t.on == 'wall':
-        img, h = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM), h[::-1]
+    if t.on == 'ceiling':
+        img, h = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM), -h[::-1]
     albedo = img.quantize(colors=TILE_COLORS, method=Image.Quantize.MEDIANCUT,
                           dither=Image.Dither.NONE)
     f = t.normal_div
@@ -1247,25 +1314,45 @@ class Textures:
     def family(self, label):
         return self.families.get(CLASS_NAMES.get(label))
 
-    def tags(self, label, key):
+    def tags(self, label, key, normal_map=True):
         """Texture tags of a primitive of class `label`; `key` (its XML)
         picks the variant. Empty if its class has no tile."""
-        fam = self.family(label)
+        return self.family_tags(self.family(label), key, normal_map)
+
+    def family_tags(self, fam, key, normal_map=True, tag='texture'):
+        """Texture tags of the tile family `fam` (see tags()). `tag`:
+        'texture', or 'texture_top' or 'texture_bottom' for block caps."""
         if fam not in TILES:
             return ''
         t = TILES[fam]
         v = _hash(f'{self.world}/{key}') % t.variants
         f, fn = tile_file(fam, v), tile_file(fam, v, normal=True)
-        self.used.update((f, fn))
-        return (f'<texture>{self.prefix}/{f}</texture>'
-                f'<texture_size_x>{t.size[0]:g}</texture_size_x>'
-                f'<texture_size_y>{t.size[1]:g}</texture_size_y>'
-                f'<normal_map>{self.prefix}/{fn}</normal_map>')
+        self.used.add(f)
+        s = (f'<{tag}>{self.prefix}/{f}</{tag}>'
+             f'<{tag}_size_x>{t.size[0]:g}</{tag}_size_x>'
+             f'<{tag}_size_y>{t.size[1]:g}</{tag}_size_y>')
+        if normal_map:
+            self.used.add(fn)
+            s += f'<normal_map>{self.prefix}/{fn}</normal_map>'
+        return s
 
     def element(self, xml, label):
         """A plane's XML with its texture tags (before <cull_face>)."""
         tags = self.tags(label, xml)
         return xml.replace('<cull_face>', tags + '<cull_face>', 1) if tags else xml
+
+    def block(self, xml, label, caps=True):
+        """A block's XML with its texture tags, and a white color (it
+        multiplies the texture). `caps`: whether its geometry has top and
+        bottom faces of their own (boxes, cylinders and prisms), textured as
+        BLOCK_CAPS says."""
+        tags = self.tags(label, xml, normal_map=False)
+        if not tags:
+            return xml
+        for face, name in (BLOCK_CAPS.get(CLASS_NAMES.get(label), {}).items() if caps else ()):
+            fam = self.families.get(name, name)
+            tags += self.family_tags(fam, xml, normal_map=False, tag=f'texture_{face}')
+        return xml.replace('</block>', tags + '<color>#ffffff</color></block>', 1)
 
     def ground(self, label):
         """paint(X, Y, rgb, hm, res) of the bare ground of an elevation map of

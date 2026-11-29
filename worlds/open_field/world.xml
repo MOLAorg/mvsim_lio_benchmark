@@ -729,6 +729,6 @@
 <block class="c0057"><init_pose3d>76.849 -46.454 2.997 86.38 90 0</init_pose3d><semantic_class>99</semantic_class><instance_id>30</instance_id></block>
 <block class="c0057"><init_pose3d>44.412 -54.106 1.712 96.4 90 0</init_pose3d><semantic_class>99</semantic_class><instance_id>31</instance_id></block>
 <block class="c0057"><init_pose3d>96.982 -48.391 2.796 99.73 90 0</init_pose3d><semantic_class>99</semantic_class><instance_id>32</instance_id></block>
-<block class="c0058"><init_pose3d>-111.467 -92.024 -1.588 17.19 0 0</init_pose3d><semantic_class>50</semantic_class><instance_id>33</instance_id></block>
+<block class="c0058"><init_pose3d>-111.467 -92.024 -1.588 17.19 0 0</init_pose3d><semantic_class>50</semantic_class><instance_id>33</instance_id><texture>../textures/facade_brick_0.png</texture><texture_size_x>8</texture_size_x><texture_size_y>8</texture_size_y><texture_top>../textures/roof_0.png</texture_top><texture_top_size_x>16</texture_top_size_x><texture_top_size_y>16</texture_top_size_y><color>#ffffff</color></block>
 	<include file="$env{MVSIM_LIO_RIG}" />
 </mvsim_world>

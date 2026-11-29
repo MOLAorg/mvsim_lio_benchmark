@@ -22631,7 +22631,7 @@
 <block class="c0680"><init_pose3d>-80 70 -2.397 0 0 0</init_pose3d><semantic_class>51</semantic_class><instance_id>1015</instance_id></block>
 <block class="c0681"><init_pose3d>-79.975 -70 -1.884 90 0 0</init_pose3d><semantic_class>51</semantic_class><instance_id>1015</instance_id></block>
 <block class="c0681"><init_pose3d>-79.975 -70 -1.284 90 0 0</init_pose3d><semantic_class>51</semantic_class><instance_id>1015</instance_id></block>
-<block class="c0682"><init_pose3d>69 67.5 2.077 0 0 0</init_pose3d><semantic_class>50</semantic_class><instance_id>1016</instance_id></block>
+<block class="c0682"><init_pose3d>69 67.5 2.077 0 0 0</init_pose3d><semantic_class>50</semantic_class><instance_id>1016</instance_id><texture>../textures/facade_brick_0.png</texture><texture_size_x>8</texture_size_x><texture_size_y>8</texture_size_y><texture_top>../textures/roof_0.png</texture_top><texture_top_size_x>16</texture_top_size_x><texture_top_size_y>16</texture_top_size_y><color>#ffffff</color></block>
 <block class="c0683"><init_pose3d>60 71 1.785 0 0 0</init_pose3d><semantic_class>52</semantic_class><instance_id>1017</instance_id></block>
 	<include file="$env{MVSIM_LIO_RIG}" />
 </mvsim_world>
