@@ -21,8 +21,8 @@ Lighting (rendering only): the sun direction and the ambient light of each
 world (World.sun, World.ambient) and its lamps (World.lamp()): point
 lights under the ceiling, optionally with a glowing panel on the ceiling,
 an intangible block that the ray tracer skips. Cylinders and spheres are drawn
-as polygons with enough sides to stay within CHORD_TOL (spheres: SPHERE_TOL)
-of the exact shape that the ray tracer uses.
+as polygons with enough sides to stay within CHORD_TOL (spheres: SPHERE_TOL,
+foliage spheres: FOLIAGE_TOL) of the exact shape that the ray tracer uses.
 """
 import math
 from contextlib import contextmanager
@@ -47,15 +47,19 @@ def _d(v):
 # Visual tessellation of cylinders and spheres: sides of the polygon drawn
 # for a circle of radius r, so that its chords deviate at most `tol` m from
 # the circle, r (1 - cos(pi / N)), within SIDES. Spheres get a coarser
-# tolerance: worlds have tens of thousands of them (GPU cost).
+# tolerance: worlds have tens of thousands of them (GPU cost), and the
+# foliage spheres (class vegetation: canopies, hedges, plants) a coarser one
+# still (camera render time and memory; foliage outlines are irregular).
 CHORD_TOL = 0.002
 SPHERE_TOL = 0.004
+FOLIAGE_TOL = 0.015
 SIDES = (16, 128)
+FOLIAGE_MIN_SIDES = 8
 
 
-def sides(radius, tol=CHORD_TOL):
+def sides(radius, tol=CHORD_TOL, min_sides=SIDES[0]):
     n = math.ceil(math.pi / math.acos(1.0 - tol / radius) - 1e-9)
-    return min(max(n, SIDES[0]), SIDES[1])
+    return min(max(n, min_sides), SIDES[1])
 
 
 # Lamps: the light is LAMP_DROP m below the ceiling given to World.lamp(),
@@ -228,7 +232,8 @@ class World:
 
     def sphere(self, x, y, z, radius, color='#40a040'):
         radius = _d(radius)
-        n = sides(radius, SPHERE_TOL)
+        foliage = self.label == labels.CLASSES['vegetation']
+        n = sides(radius, FOLIAGE_TOL, FOLIAGE_MIN_SIDES) if foliage else sides(radius, SPHERE_TOL)
         geom = f'<geometry type="sphere" radius="{radius}" vertex_count="{n}" />'
         self._block(geom, (x, y, z, 0.0, 0.0, 0.0), color, z - radius)
         self.footprints.append(Footprint('circle', (x, y, radius), z - radius, z + radius, color))

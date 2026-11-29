@@ -75,16 +75,16 @@
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#606060</color><geometry type="box" lx="0.05" ly="0.05" lz="0.72" /></block:class>
 <block:class name="c0002"><static>true</static><skip_elevation_adjust/><color>#e0e0d8</color><geometry type="box" lx="1.0" ly="0.4" lz="2.0" /></block:class>
 <block:class name="c0003"><static>true</static><skip_elevation_adjust/><color>#304060</color><geometry type="cylinder" radius="0.25" length="0.48" vertex_count="25" /></block:class>
-<block:class name="c0004"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.16" vertex_count="16" /></block:class>
-<block:class name="c0005"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.18" vertex_count="16" /></block:class>
-<block:class name="c0006"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.2" vertex_count="16" /></block:class>
-<block:class name="c0007"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.19" vertex_count="16" /></block:class>
-<block:class name="c0008"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.15" vertex_count="16" /></block:class>
-<block:class name="c0009"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.14" vertex_count="16" /></block:class>
-<block:class name="c0010"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.11" vertex_count="16" /></block:class>
-<block:class name="c0011"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.12" vertex_count="16" /></block:class>
-<block:class name="c0012"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.17" vertex_count="16" /></block:class>
-<block:class name="c0013"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.1" vertex_count="16" /></block:class>
+<block:class name="c0004"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.16" vertex_count="8" /></block:class>
+<block:class name="c0005"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.18" vertex_count="8" /></block:class>
+<block:class name="c0006"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.2" vertex_count="9" /></block:class>
+<block:class name="c0007"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.19" vertex_count="8" /></block:class>
+<block:class name="c0008"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.15" vertex_count="8" /></block:class>
+<block:class name="c0009"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.14" vertex_count="8" /></block:class>
+<block:class name="c0010"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.11" vertex_count="8" /></block:class>
+<block:class name="c0011"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.12" vertex_count="8" /></block:class>
+<block:class name="c0012"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.17" vertex_count="8" /></block:class>
+<block:class name="c0013"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.1" vertex_count="8" /></block:class>
 <block:class name="c0014"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.28" ly="1.9" lz="0.22" /></block:class>
 <block:class name="c0015"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.28" ly="1.9" lz="0.3" /></block:class>
 <block:class name="c0016"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="2.1" ly="4.4" lz="0.2" /></block:class>
@@ -93,7 +93,7 @@
 <block:class name="c0019"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="24.5" ly="16.0" lz="0.25" /></block:class>
 <block:class name="c0020"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.6" ly="16.0" lz="0.25" /></block:class>
 <block:class name="c0021"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="4.9" ly="5.8" lz="0.25" /></block:class>
-<block:class name="c0022"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.13" vertex_count="16" /></block:class>
+<block:class name="c0022"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.13" vertex_count="8" /></block:class>
 <block:class name="c0023"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="30.0" ly="16.0" lz="0.25" /></block:class>
 <block class="c0000"><init_pose3d>-12.15 -5.25 0.72 0 0 0</init_pose3d><semantic_class>105</semantic_class><instance_id>1</instance_id></block>
 <block class="c0001"><init_pose3d>-12.075 -5.205 0 0 0 0</init_pose3d><semantic_class>105</semantic_class><instance_id>1</instance_id></block>
