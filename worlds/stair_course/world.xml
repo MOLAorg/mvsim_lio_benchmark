@@ -13,7 +13,7 @@
 	<simul_timestep>0.01</simul_timestep>
 	<gui><ortho>false</ortho><show_forces>false</show_forces></gui>
 	<lights><enable_shadows>true</enable_shadows></lights>
-	<element class="horizontal_plane"><x_min>-35.0000</x_min><x_max>35.0000</x_max><y_min>-30.0000</y_min><y_max>30.0000</y_max><z>0.0000</z><color>#9a948a</color><texture>../textures/paving_1.png</texture><texture_size_x>16</texture_size_x><texture_size_y>16</texture_size_y><cull_face>NONE</cull_face><semantic_class>49</semantic_class></element>
+	<element class="horizontal_plane"><x_min>-35.0000</x_min><x_max>35.0000</x_max><y_min>-30.0000</y_min><y_max>30.0000</y_max><z>0.0000</z><color>#9a948a</color><texture>../textures/paving_1.png</texture><texture_size_x>16</texture_size_x><texture_size_y>16</texture_size_y><normal_map>../textures/paving_1_normal.png</normal_map><cull_face>NONE</cull_face><semantic_class>49</semantic_class></element>
 <block:class name="c0000"><static>true</static><skip_elevation_adjust/><color>#d8cfc0</color><geometry type="box" lx="60.0" ly="6.0" lz="15.3" /></block:class>
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#8a8478</color><geometry type="box" lx="60.3" ly="6.3" lz="1.0" /></block:class>
 <block:class name="c0002"><static>true</static><skip_elevation_adjust/><color>#8a8478</color><geometry type="box" lx="60.2" ly="6.2" lz="0.9" /></block:class>

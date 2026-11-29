@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter
 
 from . import labels
 
@@ -108,19 +109,27 @@ class Canvas:
     """A seamless tile of size = (sx, sy) m and px = (nx, ny) pixels (same
     scale on both axes), drawn in meters (x right, y down): a shape that
     crosses an edge is drawn again on the opposite side. Fills may be RGBA
-    (blended)."""
+    (blended).
 
-    def __init__(self, size, px, color, rng, variant=0):
+    Relief: the shapes given a height `z` (fill) or `zo` (outline), in mm
+    above the base surface, are drawn too in a height map (`hmap`), from
+    which the normal map is made. Relief randomness uses its own generator
+    (`hrng`), so the albedo does not depend on it."""
+
+    def __init__(self, size, px, color, rng, variant=0, hseed=0):
         (self.sx, self.sy), (self.nx, self.ny) = size, px
         self.k = self.nx / self.sx
         self.rng, self.color, self.variant = rng, color, variant
+        self.hrng = np.random.default_rng(hseed)
         self.img = Image.new('RGB', px, color)
         self.d = ImageDraw.Draw(self.img, 'RGBA')
+        self.hmap = Image.new('F', px, 0.0)
+        self.hd = ImageDraw.Draw(self.hmap)
 
     def px(self, m):
         return max(1, int(round(m * self.k)))
 
-    def _draw(self, kind, pts, pad=0, **kw):
+    def _draw(self, kind, pts, pad=0, z=None, zo=None, **kw):
         nx, ny = self.nx, self.ny
         q = [(x * self.k, y * self.k) for x, y in pts]
         ox = math.floor((min(p[0] for p in q) - pad) / nx) * nx
@@ -128,6 +137,11 @@ class Canvas:
         q = [(x - ox, y - oy) for x, y in q]
         mx = max(p[0] for p in q) + pad
         my = max(p[1] for p in q) + pad
+        relief = z is not None or zo is not None
+        if relief:
+            kz = dict(kw, fill=z)
+            if kw.get('outline') is not None:
+                kz['outline'] = zo
         for i in range(int(mx // nx) + 1):
             for j in range(int(my // ny) + 1):
                 r = [(x - i * nx, y - j * ny) for x, y in q]
@@ -135,41 +149,43 @@ class Canvas:
                     r = [min(r[0][0], r[1][0]), min(r[0][1], r[1][1]),
                          max(r[0][0], r[1][0]), max(r[0][1], r[1][1])]
                 getattr(self.d, kind)(r, **kw)
+                if relief:
+                    getattr(self.hd, kind)(r, **kz)
 
     # Shapes (meters) ------------------------------------------------------
-    def rect(self, x, y, w, h, fill=None, outline=None, width=0.0):
+    def rect(self, x, y, w, h, fill=None, outline=None, width=0.0, z=None, zo=None):
         wpx = self.px(width) if outline else 0
-        self._draw('rectangle', [(x, y), (x + w, y + h)], pad=wpx, fill=fill, outline=outline,
-                   width=wpx)
-
-    def ellipse(self, cx, cy, rx, ry, fill=None, outline=None, width=0.0):
-        wpx = self.px(width) if outline else 0
-        self._draw('ellipse', [(cx - rx, cy - ry), (cx + rx, cy + ry)], pad=wpx, fill=fill,
+        self._draw('rectangle', [(x, y), (x + w, y + h)], pad=wpx, z=z, zo=zo, fill=fill,
                    outline=outline, width=wpx)
 
-    def poly(self, pts, fill):
-        self._draw('polygon', pts, fill=fill)
+    def ellipse(self, cx, cy, rx, ry, fill=None, outline=None, width=0.0, z=None, zo=None):
+        wpx = self.px(width) if outline else 0
+        self._draw('ellipse', [(cx - rx, cy - ry), (cx + rx, cy + ry)], pad=wpx, z=z, zo=zo,
+                   fill=fill, outline=outline, width=wpx)
 
-    def quad(self, cx, cy, w, h, ang, fill):
+    def poly(self, pts, fill, z=None):
+        self._draw('polygon', pts, z=z, fill=fill)
+
+    def quad(self, cx, cy, w, h, ang, fill, z=None):
         """Rectangle w x h centered at (cx, cy), rotated `ang` rad."""
         c, s = math.cos(ang), math.sin(ang)
         self.poly([(cx + c * dx - s * dy, cy + s * dx + c * dy)
                    for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2),
-                                  (-w / 2, h / 2))], fill)
+                                  (-w / 2, h / 2))], fill, z)
 
-    def line(self, pts, fill, width):
+    def line(self, pts, fill, width, z=None):
         wpx = self.px(width)
-        self._draw('line', pts, pad=wpx, fill=fill, width=wpx, joint='curve')
+        self._draw('line', pts, pad=wpx, z=z, fill=fill, width=wpx, joint='curve')
 
-    def band(self, pts, width, fill):
+    def band(self, pts, width, fill, z=None):
         """A polyline of `width` m as one polygon (uniform when translucent)."""
         p = np.asarray(pts, dtype=float)
         t = np.gradient(p, axis=0)
         t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
         nrm = np.stack([-t[:, 1], t[:, 0]], axis=1) * width / 2
-        self.poly([tuple(v) for v in np.concatenate([p + nrm, (p - nrm)[::-1]])], fill)
+        self.poly([tuple(v) for v in np.concatenate([p + nrm, (p - nrm)[::-1]])], fill, z)
 
-    def text(self, x, y, h, s, color):
+    def text(self, x, y, h, s, color, z=None):
         """Block letters of height h with the top-left corner at (x, y)."""
         cell = h / 5
         for ch in s:
@@ -178,7 +194,7 @@ class Canvas:
                 for i, b in enumerate(bits):
                     if b == '1':
                         self.rect(x + (i % 3) * cell, y + (i // 3) * cell, cell * 1.02,
-                                  cell * 1.02, fill=color)
+                                  cell * 1.02, fill=color, z=z)
             x += 4 * cell
 
     @staticmethod
@@ -203,21 +219,25 @@ class Canvas:
     def rand_xy(self):
         return self.rng.uniform(0, 1, 2) * (self.sx, self.sy)
 
-    def speckles(self, count, r, colors, alpha=255):
+    def _z(self, z):
+        """A relief height: None, a value, or a (lo, hi) range drawn per shape."""
+        return self.hrng.uniform(*z) if isinstance(z, tuple) else z
+
+    def speckles(self, count, r, colors, alpha=255, z=None):
         """Dots of radius r = (min, max) m: grit, pores, dirt."""
         for _ in range(count):
             x, y = self.rand_xy()
             rr = self.rng.uniform(*r)
             c = colors[int(self.rng.integers(len(colors)))]
-            self.ellipse(x, y, rr, rr, fill=tuple(c[:3]) + (alpha,))
+            self.ellipse(x, y, rr, rr, fill=tuple(c[:3]) + (alpha,), z=self._z(z))
 
-    def grit(self, count, r, base, k=(0.6, 1.4), alpha=255):
+    def grit(self, count, r, base, k=(0.6, 1.4), alpha=255, z=None):
         """Dots shaded from a base color."""
         for _ in range(count):
             x, y = self.rand_xy()
             rr = self.rng.uniform(*r)
             self.ellipse(x, y, rr, rr * self.rng.uniform(0.6, 1.0),
-                         fill=shade(base, self.rng.uniform(*k)) + (alpha,))
+                         fill=shade(base, self.rng.uniform(*k)) + (alpha,), z=self._z(z))
 
     def blotches(self, count, r, color, alpha=(20, 60)):
         """Translucent irregular stains (clusters of ellipses)."""
@@ -230,7 +250,7 @@ class Canvas:
                 self.ellipse(x + dx, y + dy, rr * self.rng.uniform(0.4, 1.0),
                              rr * self.rng.uniform(0.3, 0.9), fill=tuple(color[:3]) + (a,))
 
-    def cracks(self, count, step, steps, width, color):
+    def cracks(self, count, step, steps, width, color, z=-3.0):
         for _ in range(count):
             x, y = self.rand_xy()
             ang = self.rng.uniform(0, 2 * math.pi)
@@ -239,7 +259,7 @@ class Canvas:
                 ang += self.rng.normal(0, 0.5)
                 x, y = x + step * math.cos(ang), y + step * math.sin(ang)
                 pts.append((x, y))
-            self.line(pts, color, self.rng.uniform(*width))
+            self.line(pts, color, self.rng.uniform(*width), z=z)
 
     def scuffs(self, count, length, width, color):
         """Slightly curved strokes (shoe or tire marks)."""
@@ -252,12 +272,12 @@ class Canvas:
                    for t in np.linspace(0, 1, 12)]
             self.band(pts, self.rng.uniform(*width), color)
 
-    def poster(self, x, y, w, h):
+    def poster(self, x, y, w, h, z=0.5):
         """A framed rectangle with a pattern: stripes, checker, blocks, disks or
-        lines of text."""
+        lines of text (relief: a flat sheet `z` mm thick)."""
         rng = self.rng
         bg = rand_color(rng)
-        self.rect(x, y, w, h, fill=bg, outline=shade(bg, 0.3), width=max(w, h) / 40)
+        self.rect(x, y, w, h, fill=bg, outline=shade(bg, 0.3), width=max(w, h) / 40, z=z, zo=z)
         fg = rand_color(rng)
         kind = int(rng.integers(0, 5))
         m = min(w, h)
@@ -290,28 +310,29 @@ class Canvas:
                     self.text(x + 0.07 * w, yy, th, word, fg)
                 yy += 1.6 * th
 
-    def posters(self, count, size):
+    def posters(self, count, size, z=0.5):
         for _ in range(count):
             w = self.rng.uniform(0.5, 1.0) * size
             h = self.rng.uniform(0.5, 1.3) * size
             x, y = self.rand_xy()
-            self.poster(x, y, w, h)
+            self.poster(x, y, w, h, z)
 
-    def sign(self, x, y, h, bg, fg, word=None):
-        """A plate with a border and block letters."""
+    def sign(self, x, y, h, bg, fg, word=None, z=3.0):
+        """A plate with a border and block letters (relief: `z` mm thick, with
+        embossed letters)."""
         word = word or WORDS[int(self.rng.integers(len(WORDS)))]
         th = 0.55 * h
         w = self.text_width(th, word) + 0.5 * h
-        self.rect(x, y, w, h, fill=bg, outline=fg, width=0.06 * h)
-        self.text(x + 0.25 * h, y + 0.225 * h, th, word, fg)
+        self.rect(x, y, w, h, fill=bg, outline=fg, width=0.06 * h, z=z, zo=z + 1.0)
+        self.text(x + 0.25 * h, y + 0.225 * h, th, word, fg, z=z + 1.0)
 
-    def signs(self, count, h, styles):
+    def signs(self, count, h, styles, z=3.0):
         for _ in range(count):
             x, y = self.rand_xy()
             bg, fg = styles[int(self.rng.integers(len(styles)))]
-            self.sign(x, y, self.rng.uniform(*h), bg, fg)
+            self.sign(x, y, self.rng.uniform(*h), bg, fg, z=z)
 
-    def arrow(self, x, y, length, width, ang, color):
+    def arrow(self, x, y, length, width, ang, color, z=None):
         """A painted arrow (shaft and head) starting at (x, y)."""
         c, s = math.cos(ang), math.sin(ang)
 
@@ -320,32 +341,37 @@ class Canvas:
 
         L, W = length, width
         self.poly([p(0, -W / 2), p(0.65 * L, -W / 2), p(0.65 * L, -1.5 * W), p(L, 0),
-                   p(0.65 * L, 1.5 * W), p(0.65 * L, W / 2), p(0, W / 2)], color)
+                   p(0.65 * L, 1.5 * W), p(0.65 * L, W / 2), p(0, W / 2)], color, z)
 
     def manhole(self, x, y, r, color):
-        self.ellipse(x, y, r, r, fill=shade(color, 0.8), outline=shade(color, 0.5), width=0.04)
+        """A cast iron cover: raised rim, recessed slots."""
+        self.ellipse(x, y, r, r, fill=shade(color, 0.8), outline=shade(color, 0.5), width=0.04,
+                     z=1.0, zo=-6.0)
         for k in range(-3, 4):
             self.line([(x + k * r / 4, y - r * 0.8 * math.cos(math.asin(abs(k) / 4))),
                        (x + k * r / 4, y + r * 0.8 * math.cos(math.asin(abs(k) / 4)))],
-                      shade(color, 0.55), 0.015)
+                      shade(color, 0.55), 0.015, z=-4.0)
 
     def grate(self, x, y, w, h, color):
-        self.rect(x, y, w, h, fill=shade(color, 0.4), outline=shade(color, 0.8), width=0.03)
+        """A drain grate: deep slots between bars."""
+        self.rect(x, y, w, h, fill=shade(color, 0.4), outline=shade(color, 0.8), width=0.03,
+                  z=-25.0, zo=0.0)
         for k in np.arange(0.06, w - 0.03, 0.06):
-            self.line([(x + k, y + 0.03), (x + k, y + h - 0.03)], shade(color, 0.85), 0.02)
+            self.line([(x + k, y + 0.03), (x + k, y + h - 0.03)], shade(color, 0.85), 0.02, z=0.0)
 
     def window(self, x0, y0, w, h):
+        """A window set back in the facade: frame and mullions, glass behind."""
         rng = self.rng
         frame = rand_color(rng, 180, 250) if rng.random() < 0.5 else rand_color(rng, 20, 70)
-        self.rect(x0, y0, w, h, fill=frame)
+        self.rect(x0, y0, w, h, fill=frame, z=-60.0)
         t = max(0.04, w / 14)
         glass = (int(rng.uniform(30, 80)), int(rng.uniform(50, 90)), int(rng.uniform(70, 120)))
-        self.rect(x0 + t, y0 + t, w - 2 * t, h - 2 * t, fill=glass)
-        self.rect(x0 + w / 2 - t / 2, y0, t, h, fill=frame)
-        self.rect(x0, y0 + h / 3 - t / 2, w, t, fill=frame)
+        self.rect(x0 + t, y0 + t, w - 2 * t, h - 2 * t, fill=glass, z=-90.0)
+        self.rect(x0 + w / 2 - t / 2, y0, t, h, fill=frame, z=-60.0)
+        self.rect(x0, y0 + h / 3 - t / 2, w, t, fill=frame, z=-60.0)
         if rng.random() < 0.6:
             self.rect(x0 + t, y0 + t, w - 2 * t, rng.uniform(0.1, 0.5) * h,
-                      fill=rand_color(rng, 120, 240))
+                      fill=rand_color(rng, 120, 240), z=-85.0)
 
 
 # ---------------------------------------------------------------------------
@@ -366,11 +392,11 @@ def _asphalt_base(c, color):
         x, y = c.rand_xy()
         w, h = rng.uniform(0.8, 4.0, 2)
         c.rect(x, y, w, h, fill=shade(color, rng.uniform(0.75, 1.3)), outline=shade(color, 0.6),
-               width=0.04)
-    c.cracks(c.count(5, 10), 0.25, (6, 30), (0.006, 0.02), (28, 28, 30))
-    c.cracks(c.count(1, 3), 0.4, (5, 15), (0.04, 0.07), (22, 22, 24))  # sealed
+               width=0.04, z=1.0, zo=-1.5)
+    c.cracks(c.count(5, 10), 0.25, (6, 30), (0.006, 0.02), (28, 28, 30), z=-5.0)
+    c.cracks(c.count(1, 3), 0.4, (5, 15), (0.04, 0.07), (22, 22, 24), z=1.5)  # sealed
     c.blotches(c.count(3, 6), (0.2, 0.8), (15, 15, 18), (30, 90))  # oil
-    c.grit(c.count(12000), (0.004, 0.012), color, (0.55, 1.7))  # aggregate
+    c.grit(c.count(12000), (0.004, 0.012), color, (0.55, 1.7))  # aggregate (no relief: too fine)
     c.blotches(c.count(2.3), (1.0, 3.0), (200, 200, 190), (8, 20))  # dust
 
 
@@ -396,7 +422,7 @@ def tile_asphalt(c):
     for _ in range(c.count(0.2, 0.5)):
         word = WORDS[int(rng.integers(len(WORDS)))]
         c.text(*c.rand_xy(), rng.uniform(0.6, 1.2), word, WHITE if rng.random() < 0.7 else YELLOW)
-    # Worn paint: asphalt-colored grit over everything.
+    # Worn paint: asphalt-colored grit over everything (markings add no relief).
     c.grit(c.count(2300), (0.006, 0.02), color, (0.6, 1.1))
 
 
@@ -431,17 +457,19 @@ def tile_parking(c):
     c.grit(c.count(2300), (0.006, 0.02), color, (0.6, 1.1))
 
 
-def _joints(c, step_x, step_y, width, color):
-    """Grid of joint lines (tiles, slabs, panels): steps divide the tile size."""
+def _joints(c, step_x, step_y, width, color, z=None):
+    """Grid of joint lines (tiles, slabs, panels) `z` mm deep: steps divide
+    the tile size."""
     for x in np.arange(0, c.sx - 1e-9, step_x):
-        c.rect(x, 0, width, c.sy, fill=color)
+        c.rect(x, 0, width, c.sy, fill=color, z=z)
     for y in np.arange(0, c.sy - 1e-9, step_y):
-        c.rect(0, y, c.sx, width, fill=color)
+        c.rect(0, y, c.sx, width, fill=color, z=z)
 
 
-def _cells(c, sx, sy, base, k, bond=0.0, joint=0.01, jcolor=None, odd=None):
+def _cells(c, sx, sy, base, k, bond=0.0, joint=0.01, jcolor=None, odd=None, z=None, zj=None):
     """Fills a grid of cells (tiles, slabs, pavers) of sx x sy m, each with
-    its own shade; `bond` shifts every other row (running bond)."""
+    its own shade; `bond` shifts every other row (running bond). Relief:
+    cells at `z` (a value or a (lo, hi) range), joints at `zj` mm."""
     rng = c.rng
     jcolor = jcolor or shade(base, 0.6)
     for j, y in enumerate(np.arange(0, c.sy - 1e-9, sy)):
@@ -450,7 +478,8 @@ def _cells(c, sx, sy, base, k, bond=0.0, joint=0.01, jcolor=None, odd=None):
             col = shade(base, rng.uniform(*k))
             if odd and rng.random() < odd[0]:
                 col = shade(odd[1], rng.uniform(*k))
-            c.rect(x + off, y, sx - joint, sy - joint, fill=col, outline=jcolor, width=joint)
+            c.rect(x + off, y, sx - joint, sy - joint, fill=col, outline=jcolor, width=joint,
+                   z=c._z(z), zo=zj)
 
 
 def tile_paving(c):
@@ -459,20 +488,22 @@ def tile_paving(c):
     rng = c.rng
     base = c.color
     if c.variant % 2 == 0:
-        _cells(c, 0.5, 0.5, base, (0.82, 1.15), joint=0.012, odd=(0.04, (150, 120, 100)))
+        _cells(c, 0.5, 0.5, base, (0.82, 1.15), joint=0.012, odd=(0.04, (150, 120, 100)),
+               z=(-0.8, 0.8), zj=-5.0)
         for _ in range(c.count(40)):  # cracked slabs
             x, y = (np.floor(c.rand_xy() / 0.5) + 0.5) * 0.5
             c.line([(x - 0.2, y + rng.uniform(-0.2, 0.2)), (x + rng.uniform(-0.1, 0.1), y),
-                    (x + 0.2, y + rng.uniform(-0.2, 0.2))], shade(base, 0.45), 0.006)
+                    (x + 0.2, y + rng.uniform(-0.2, 0.2))], shade(base, 0.45), 0.006, z=-3.0)
     else:
-        _cells(c, 0.2, 0.1, base, (0.75, 1.2), bond=0.5, joint=0.008, odd=(0.03, (120, 70, 60)))
+        _cells(c, 0.2, 0.1, base, (0.75, 1.2), bond=0.5, joint=0.008, odd=(0.03, (120, 70, 60)),
+               z=(-1.0, 1.0), zj=-6.0)
         for _ in range(c.count(1, 2)):  # bands of darker pavers
             c.rect(0, rng.uniform(0, c.sy), c.sx, 0.4, fill=shade(base, 0.6) + (150,))
     c.modulate(2.0, 0.06)
     c.blotches(c.count(30), (0.2, 0.9), (40, 35, 30), (15, 45))
-    c.speckles(c.count(400), (0.006, 0.012), [(205, 205, 200), (60, 60, 60)])  # gum, dirt
+    c.speckles(c.count(400), (0.006, 0.012), [(205, 205, 200), (60, 60, 60)], z=(0.0, 1.0))
     leaves = [(150, 110, 40), (120, 90, 50), (170, 140, 60)]
-    c.speckles(c.count(300), (0.02, 0.05), leaves)
+    c.speckles(c.count(300), (0.02, 0.05), leaves, z=(0.5, 1.5))
     for _ in range(c.count(0.5, 1.5)):
         c.manhole(*c.rand_xy(), 0.3, (100, 100, 96))
     for _ in range(c.count(0.5, 1.5)):
@@ -492,10 +523,10 @@ def tile_floor_tiles(c):
     rng = c.rng
     size, base, odd = FLOOR_STYLES[c.variant % len(FLOOR_STYLES)]
     _cells(c, size, size, base, (0.9, 1.08), joint=0.006, jcolor=shade(base, 0.7),
-           odd=(0.03, odd))
+           odd=(0.03, odd), z=(-0.3, 0.3), zj=-3.0)
     c.modulate(2.5, 0.05)
     c.modulate(0.4, 0.025)
-    c.cracks(c.count(17), 0.05, (3, 8), (0.002, 0.004), shade(base, 0.5))
+    c.cracks(c.count(17), 0.05, (3, 8), (0.002, 0.004), shade(base, 0.5), z=-1.0)
     c.scuffs(c.count(200), (0.05, 0.3), (0.003, 0.008), (60, 60, 60, 120))
     c.blotches(c.count(17), (0.1, 0.5), (90, 80, 60), (15, 40))
     c.grit(c.count(1000), (0.002, 0.006), (90, 90, 90), (0.5, 1.5))
@@ -503,9 +534,9 @@ def tile_floor_tiles(c):
         x, y = c.rand_xy()
         w, h = rng.uniform(0.8, 2.0), rng.uniform(0.6, 1.4)
         col = rand_color(rng, 40, 200)
-        c.rect(x, y, w, h, fill=col, outline=shade(col, 0.5), width=0.05)
+        c.rect(x, y, w, h, fill=col, outline=shade(col, 0.5), width=0.05, z=6.0, zo=8.0)
         for k in np.arange(0.15, w - 0.1, rng.uniform(0.1, 0.3)):
-            c.rect(x + k, y + 0.1, 0.04, h - 0.2, fill=shade(col, 0.8))
+            c.rect(x + k, y + 0.1, 0.04, h - 0.2, fill=shade(col, 0.8), z=4.5)
     for _ in range(c.count(1.5, 3)):  # tape
         x, y = c.rand_xy()
         L = rng.uniform(1.0, 4.0)
@@ -528,11 +559,11 @@ def tile_concrete_floor(c):
     base = c.color
     c.modulate(3.0, 0.08)
     c.modulate(0.5, 0.04)
-    _joints(c, 4.0, 4.0, 0.008, shade(base, 0.45))
-    c.cracks(c.count(6), 0.2, (5, 20), (0.003, 0.008), shade(base, 0.45))
+    _joints(c, 4.0, 4.0, 0.008, shade(base, 0.45), z=-5.0)  # saw cuts
+    c.cracks(c.count(6), 0.2, (5, 20), (0.003, 0.008), shade(base, 0.45), z=-2.5)
     c.blotches(c.count(16), (0.2, 1.0), (40, 38, 34), (15, 50))
     c.scuffs(c.count(20), (2.0, 6.0), (0.12, 0.2), (25, 25, 25, 30))  # tires
-    c.grit(c.count(6000), (0.003, 0.01), base, (0.6, 1.4))
+    c.grit(c.count(6000), (0.003, 0.01), base, (0.6, 1.4), z=(-1.0, 0.5))  # pores, aggregate
     for _ in range(c.count(0.8, 1.2)):  # aisle lines
         y = rng.uniform(0, c.sy)
         if rng.random() < 0.5:
@@ -571,21 +602,21 @@ def tile_greenhouse_floor(c):
             c.rect(rng.uniform(0, c.sx), 0, 0.012, c.sy, fill=(150, 160, 150))
         else:
             c.rect(0, rng.uniform(0, c.sy), c.sx, 0.012, fill=(150, 160, 150))
-    c.rect(0, rng.uniform(0, c.sy), c.sx, 1.5, fill=(150, 148, 140))  # concrete path
+    c.rect(0, rng.uniform(0, c.sy), c.sx, 1.5, fill=(150, 148, 140), z=12.0)  # concrete path
     y = rng.uniform(0, c.sy)
-    c.rect(0, y, c.sx, 1.0, fill=(135, 128, 115))  # gravel path
+    c.rect(0, y, c.sx, 1.0, fill=(135, 128, 115), z=-5.0)  # gravel path
     for _ in range(int(330 * c.sx)):
         c.ellipse(rng.uniform(0, c.sx), y + rng.uniform(0, 1.0), *(rng.uniform(0.005, 0.02),) * 2,
-                  fill=shade((150, 140, 125), rng.uniform(0.6, 1.4)))
-    c.grit(c.count(5500), (0.002, 0.006), base, (0.6, 2.2))  # weave
+                  fill=shade((150, 140, 125), rng.uniform(0.6, 1.4)), z=c._z((0.0, 6.0)))
+    c.grit(c.count(5500), (0.002, 0.006), base, (0.6, 2.2), z=(-0.5, 0.5))  # weave
     c.blotches(c.count(28), (0.2, 0.8), (80, 60, 40), (40, 110))  # soil
     c.blotches(c.count(7), (0.3, 1.0), (20, 30, 35), (30, 70))  # puddles
     leaves = [(70, 120, 50), (90, 140, 60), (120, 110, 50)]
-    c.speckles(c.count(1000), (0.01, 0.04), leaves)
-    c.speckles(c.count(100), (0.015, 0.03), [(200, 40, 30), (220, 90, 30)])  # fruit
+    c.speckles(c.count(1000), (0.01, 0.04), leaves, z=(0.5, 1.5))
+    c.speckles(c.count(100), (0.015, 0.03), [(200, 40, 30), (220, 90, 30)], z=(6.0, 12.0))  # fruit
     for _ in range(c.count(1.5, 3.5)):  # labels and clips
         x, y = c.rand_xy()
-        c.rect(x, y, 0.12, 0.04, fill=(240, 240, 235))
+        c.rect(x, y, 0.12, 0.04, fill=(240, 240, 235), z=1.0)
     for _ in range(c.count(1.5, 3)):  # hoses
         x, y = c.rand_xy()
         ang = rng.uniform(0, 2 * math.pi)
@@ -594,7 +625,7 @@ def tile_greenhouse_floor(c):
             ang += rng.normal(0, 0.3)
             x, y = x + 0.5 * math.cos(ang), y + 0.5 * math.sin(ang)
             pts.append((x, y))
-        c.line(pts, (40, 110, 50), 0.025)
+        c.line(pts, (40, 110, 50), 0.025, z=18.0)
 
 
 WALL_COLORS = [(232, 228, 218), (222, 208, 184), (198, 210, 214)]
@@ -611,52 +642,56 @@ def tile_wall_paint(c):
     c.grit(c.count(9000), (0.002, 0.005), base, (0.8, 1.12))  # paint grain
     c.blotches(c.count(55), (0.1, 0.4), (110, 100, 80), (10, 30))
     c.scuffs(c.count(300), (0.05, 0.25), (0.003, 0.01), (70, 70, 70, 110))
-    c.cracks(c.count(28), 0.05, (4, 12), (0.002, 0.004), shade(base, 0.55))
-    c.speckles(c.count(830), (0.002, 0.005), [(90, 90, 90), (150, 140, 120)])  # holes, dirt
+    c.cracks(c.count(28), 0.05, (4, 12), (0.002, 0.004), shade(base, 0.55), z=-1.0)
+    c.speckles(c.count(830), (0.002, 0.005), [(90, 90, 90), (150, 140, 120)],
+               z=(-1.5, 0.0))  # holes, dirt
     c.posters(c.count(8, 17), 0.8)
     c.posters(c.count(17, 33), 0.25)  # notes and stickers
     for _ in range(c.count(5.5, 11)):  # framed pictures
         x, y = c.rand_xy()
         w, h = rng.uniform(0.4, 1.0), rng.uniform(0.3, 0.8)
         frame = rand_color(rng, 20, 120)
-        c.rect(x, y, w, h, fill=frame)
-        c.rect(x + 0.04, y + 0.04, w - 0.08, h - 0.08, fill=(235, 232, 225))
+        c.rect(x, y, w, h, fill=frame, z=18.0)
+        c.rect(x + 0.04, y + 0.04, w - 0.08, h - 0.08, fill=(235, 232, 225), z=10.0)
         nb = int(rng.integers(2, 5))
         for k in range(nb):
             c.rect(x + 0.08, y + 0.08 + k * (h - 0.16) / nb, w - 0.16, (h - 0.16) / nb,
-                   fill=rand_color(rng, 40, 220))
+                   fill=rand_color(rng, 40, 220), z=10.0)
     for _ in range(c.count(1, 3)):  # notice boards
         x, y = c.rand_xy()
         w, h = rng.uniform(0.9, 1.5), rng.uniform(0.6, 1.0)
-        c.rect(x, y, w, h, fill=(160, 120, 80), outline=(80, 60, 40), width=0.03)
+        c.rect(x, y, w, h, fill=(160, 120, 80), outline=(80, 60, 40), width=0.03, z=12.0,
+               zo=16.0)
         for _ in range(int(rng.integers(8, 16))):
             nw, nh = rng.uniform(0.08, 0.25), rng.uniform(0.08, 0.3)
             c.rect(x + rng.uniform(0.03, w - nw - 0.03), y + rng.uniform(0.03, h - nh - 0.03),
-                   nw, nh, fill=rand_color(rng, 150, 250))
+                   nw, nh, fill=rand_color(rng, 150, 250), z=12.5)
     for _ in range(c.count(0.5, 2)):  # whiteboards
         x, y = c.rand_xy()
         w, h = rng.uniform(1.2, 2.0), rng.uniform(0.8, 1.2)
-        c.rect(x, y, w, h, fill=(245, 245, 245), outline=(150, 150, 155), width=0.025)
+        c.rect(x, y, w, h, fill=(245, 245, 245), outline=(150, 150, 155), width=0.025, z=10.0,
+               zo=14.0)
         c.scuffs(15, (0.1, 0.4), (0.004, 0.008), (40, 60, 140))
     c.signs(c.count(5.5, 14), (0.1, 0.25), SIGN_STYLES)
     for _ in range(c.count(11, 25)):  # switches and sockets
         x, y = c.rand_xy()
         col = (245, 245, 240) if rng.random() < 0.7 else (60, 60, 60)
-        c.rect(x, y, 0.08, 0.08, fill=col, outline=shade(col, 0.6), width=0.004)
-        c.rect(x + 0.025, y + 0.02, 0.03, 0.04, fill=shade(col, 0.75))
+        c.rect(x, y, 0.08, 0.08, fill=col, outline=shade(col, 0.6), width=0.004, z=8.0, zo=6.0)
+        c.rect(x + 0.025, y + 0.02, 0.03, 0.04, fill=shade(col, 0.75), z=10.0)
     for _ in range(c.count(0.5, 2)):  # clocks
         x, y = c.rand_xy()
-        c.ellipse(x, y, 0.15, 0.15, fill=(250, 250, 250), outline=(30, 30, 30), width=0.015)
-        c.line([(x, y), (x + 0.08, y - 0.04)], (20, 20, 20), 0.008)
-        c.line([(x, y), (x - 0.02, y + 0.11)], (20, 20, 20), 0.006)
+        c.ellipse(x, y, 0.15, 0.15, fill=(250, 250, 250), outline=(30, 30, 30), width=0.015,
+                  z=30.0, zo=40.0)
+        c.line([(x, y), (x + 0.08, y - 0.04)], (20, 20, 20), 0.008, z=32.0)
+        c.line([(x, y), (x - 0.02, y + 0.11)], (20, 20, 20), 0.006, z=32.0)
     for _ in range(c.count(3, 8)):  # cable ducts
         x, y = c.rand_xy()
         if rng.random() < 0.5:
             c.rect(x, y, rng.uniform(1.0, 3.0), 0.04, fill=(240, 240, 238), outline=(170, 170, 170),
-                   width=0.003)
+                   width=0.003, z=15.0, zo=12.0)
         else:
             c.rect(x, y, 0.04, rng.uniform(1.0, 3.0), fill=(240, 240, 238), outline=(170, 170, 170),
-                   width=0.003)
+                   width=0.003, z=15.0, zo=12.0)
 
 
 def tile_concrete_wall(c):
@@ -671,27 +706,28 @@ def tile_concrete_wall(c):
         y = rng.uniform(0, c.sy)
         c.rect(x, y, rng.uniform(0.05, 0.3), rng.uniform(0.5, 3.0),
                fill=(50, 48, 44, int(rng.integers(10, 35))))
-    _joints(c, 2.0, 4.0, 0.02, shade(base, 0.5))
+    _joints(c, 2.0, 4.0, 0.02, shade(base, 0.5), z=-8.0)  # panel seams
     for x in np.arange(0.25, c.sx, 0.5):  # form-tie holes
         for y in np.arange(0.5, c.sy, 1.0):
             if rng.random() < 0.85:
-                c.ellipse(x, y, 0.012, 0.012, fill=shade(base, 0.45))
-    c.grit(c.count(8000), (0.003, 0.009), base, (0.55, 1.3))
+                c.ellipse(x, y, 0.012, 0.012, fill=shade(base, 0.45), z=-12.0)
+    c.grit(c.count(8000), (0.003, 0.009), base, (0.55, 1.3), z=(-1.5, 0.3))  # pores
     c.cracks(c.count(10), 0.15, (4, 15), (0.003, 0.008), shade(base, 0.45))
     for _ in range(int(rng.integers(2, 4))):  # pipes with brackets
         y = rng.uniform(0, c.sy)
         col = [(160, 40, 35), (200, 200, 200), (90, 90, 95), (210, 170, 40)][int(rng.integers(4))]
         d = rng.uniform(0.05, 0.15)
-        c.rect(0, y, c.sx, d, fill=col)
-        c.rect(0, y + d * 0.2, c.sx, d * 0.15, fill=shade(col, 1.3))
+        c.rect(0, y, c.sx, d, fill=col, z=0.6 * d * 1000)
+        c.rect(0, y + d * 0.2, c.sx, d * 0.15, fill=shade(col, 1.3), z=d * 1000)
         for x in np.arange(rng.uniform(0, 1.25), c.sx, 1.25):
-            c.rect(x, y - 0.02, 0.04, d + 0.04, fill=(70, 70, 70))
+            c.rect(x, y - 0.02, 0.04, d + 0.04, fill=(70, 70, 70), z=d * 1000 + 10)
     if rng.random() < 0.7:  # cable tray
         y = rng.uniform(0, c.sy)
-        c.rect(0, y, c.sx, 0.1, fill=(150, 152, 155), outline=(90, 90, 95), width=0.01)
+        c.rect(0, y, c.sx, 0.1, fill=(150, 152, 155), outline=(90, 90, 95), width=0.01, z=60.0,
+               zo=70.0)
         for k in range(5):
             c.line([(0, y + 0.02 + 0.015 * k), (c.sx, y + 0.02 + 0.015 * k)],
-                   [(20, 20, 20), (180, 30, 30), (30, 60, 150)][k % 3], 0.008)
+                   [(20, 20, 20), (180, 30, 30), (30, 60, 150)][k % 3], 0.008, z=68.0)
     for _ in range(c.count(2, 4)):  # level and zone markers
         x, y = c.rand_xy()
         col = [(200, 40, 35), (30, 70, 150), (30, 120, 60), (230, 180, 30)][int(rng.integers(4))]
@@ -703,11 +739,11 @@ def tile_concrete_wall(c):
     for _ in range(c.count(1, 3)):  # cabinets
         x, y = c.rand_xy()
         col = (190, 30, 30) if rng.random() < 0.5 else (170, 170, 165)
-        c.rect(x, y, 0.6, 0.8, fill=col, outline=shade(col, 0.5), width=0.02)
-        c.rect(x + 0.1, y + 0.1, 0.4, 0.25, fill=(240, 240, 240))
+        c.rect(x, y, 0.6, 0.8, fill=col, outline=shade(col, 0.5), width=0.02, z=60.0, zo=55.0)
+        c.rect(x + 0.1, y + 0.1, 0.4, 0.25, fill=(240, 240, 240), z=58.0)
     for _ in range(c.count(2, 5)):  # stencils
         c.text(*c.rand_xy(), rng.uniform(0.2, 0.5), WORDS[int(rng.integers(len(WORDS)))],
-               (30, 30, 30))
+               (30, 30, 30), z=-1.5)
     if c.variant % 2 == 1:
         for _ in range(c.count(12)):  # graffiti
             x, y = c.rand_xy()
@@ -723,34 +759,39 @@ def tile_greenhouse_wall(c):
     c.modulate(0.3, 0.03)
     c.blotches(c.count(19), (0.2, 0.8), (90, 110, 70), (20, 50))  # algae
     c.blotches(c.count(23), (0.1, 0.5), (110, 100, 80), (15, 40))  # dirt
-    c.speckles(c.count(3900), (0.003, 0.01), [(230, 235, 235), (150, 155, 150)], alpha=140)  # drops
+    c.speckles(c.count(3900), (0.003, 0.01), [(230, 235, 235), (150, 155, 150)], alpha=140,
+               z=(0.2, 0.8))  # drops
     for _ in range(c.count(6)):  # shade net
         x, y = c.rand_xy()
-        c.rect(x, y, rng.uniform(1.0, 3.0), rng.uniform(1.0, 2.5), fill=(40, 50, 45, 70))
+        c.rect(x, y, rng.uniform(1.0, 3.0), rng.uniform(1.0, 2.5), fill=(40, 50, 45, 70), z=1.0)
     for x in np.arange(0, c.sx, 1.0):  # frames
         w = 0.08 if x % 2 < 1e-9 else 0.04
-        c.rect(x, 0, w, c.sy, fill=(170, 175, 178), outline=(110, 115, 118), width=0.008)
+        c.rect(x, 0, w, c.sy, fill=(170, 175, 178), outline=(110, 115, 118), width=0.008,
+               z=30.0, zo=26.0)
     for y in np.arange(0, c.sy, 2.0):
-        c.rect(0, y, c.sx, 0.06, fill=(170, 175, 178), outline=(110, 115, 118), width=0.008)
+        c.rect(0, y, c.sx, 0.06, fill=(170, 175, 178), outline=(110, 115, 118), width=0.008,
+               z=25.0, zo=22.0)
         for x in np.arange(0.1, c.sx, 0.5):
-            c.ellipse(x, y + 0.03, 0.008, 0.008, fill=(80, 80, 80))
+            c.ellipse(x, y + 0.03, 0.008, 0.008, fill=(80, 80, 80), z=33.0)
     for _ in range(c.count(9, 19)):  # sticky insect traps
         x, y = c.rand_xy()
-        c.rect(x, y, 0.1, 0.25, fill=(240, 220, 40), outline=(150, 130, 20), width=0.004)
+        c.rect(x, y, 0.1, 0.25, fill=(240, 220, 40), outline=(150, 130, 20), width=0.004, z=2.0,
+               zo=2.0)
         for _ in range(12):
             c.ellipse(x + rng.uniform(0.01, 0.09), y + rng.uniform(0.01, 0.24), 0.003, 0.003,
                       fill=(30, 30, 30))
     for _ in range(c.count(8, 16)):  # labels and tags
         x, y = c.rand_xy()
-        c.rect(x, y, 0.15, 0.08, fill=(245, 245, 245))
+        c.rect(x, y, 0.15, 0.08, fill=(245, 245, 245), z=0.5)
         c.text(x + 0.015, y + 0.015, 0.05, WORDS[int(rng.integers(len(WORDS)))][:3], (30, 30, 30))
     for _ in range(int(rng.integers(2, 4))):  # pipes and hoses
         y = rng.uniform(0, c.sy)
-        c.rect(0, y, c.sx, 0.04, fill=(30, 30, 32))
+        c.rect(0, y, c.sx, 0.04, fill=(30, 30, 32), z=30.0)
     for _ in range(c.count(1.5, 3)):  # controller boxes
         x, y = c.rand_xy()
-        c.rect(x, y, 0.3, 0.4, fill=(200, 200, 195), outline=(90, 90, 90), width=0.01)
-        c.rect(x + 0.05, y + 0.05, 0.2, 0.1, fill=(40, 70, 60))
+        c.rect(x, y, 0.3, 0.4, fill=(200, 200, 195), outline=(90, 90, 90), width=0.01, z=60.0,
+               zo=56.0)
+        c.rect(x + 0.05, y + 0.05, 0.2, 0.1, fill=(40, 70, 60), z=62.0)
 
 
 def tile_ceiling_tiles(c):
@@ -759,7 +800,7 @@ def tile_ceiling_tiles(c):
     rng = c.rng
     base = c.color
     _cells(c, 0.6, 0.6, base, (0.95, 1.04), joint=0.024, jcolor=(205, 205, 200),
-           odd=(0.04, (200, 196, 180)))
+           odd=(0.04, (200, 196, 180)), z=(-0.3, 0.3), zj=6.0)  # the grid hangs below
     c.grit(25000, (0.002, 0.005), base, (0.7, 0.9))  # fissures
     c.modulate(2.0, 0.04)
     c.blotches(15, (0.1, 0.3), (150, 120, 60), (20, 50))  # water stains
@@ -767,20 +808,23 @@ def tile_ceiling_tiles(c):
         i, j = rng.integers(0, int(c.sx / 0.6), 2)
         x, y = i * 0.6 + 0.012, j * 0.6 + 0.012
         w = 0.576 if rng.random() < 0.5 else 1.176
-        c.rect(x, y, w, 0.576, fill=(250, 250, 245), outline=(160, 160, 160), width=0.02)
+        c.rect(x, y, w, 0.576, fill=(250, 250, 245), outline=(160, 160, 160), width=0.02, z=2.0,
+               zo=6.0)
         for k in np.arange(0.05, w, 0.05):
-            c.line([(x + k, y + 0.03), (x + k, y + 0.546)], (225, 225, 222), 0.004)
-    for _ in range(int(rng.integers(4, 8))):  # vents
+            c.line([(x + k, y + 0.03), (x + k, y + 0.546)], (225, 225, 222), 0.004, z=3.0)
+    for _ in range(int(rng.integers(4, 8))):  # vents: stepped louvers
         i, j = rng.integers(0, int(c.sx / 0.6), 2)
         x, y = i * 0.6 + 0.3, j * 0.6 + 0.3
-        for r in (0.27, 0.2, 0.13, 0.06):
+        for n, r in enumerate((0.27, 0.2, 0.13, 0.06)):
             c.rect(x - r, y - r, 2 * r, 2 * r, fill=(215, 215, 212), outline=(120, 120, 120),
-                   width=0.006)
+                   width=0.006, z=-2.0 - 6.0 * n, zo=2.0 - 6.0 * n)
     for _ in range(int(rng.integers(15, 30))):  # sprinklers and detectors
         x, y = c.rand_xy()
         r = 0.025 if rng.random() < 0.7 else 0.06
-        c.ellipse(x, y, r, r, fill=(235, 235, 235), outline=(100, 100, 100), width=0.005)
-        c.ellipse(x, y, r * 0.3, r * 0.3, fill=(180, 40, 30) if r < 0.05 else (60, 60, 60))
+        c.ellipse(x, y, r, r, fill=(235, 235, 235), outline=(100, 100, 100), width=0.005,
+                  z=300 * r, zo=200 * r)
+        c.ellipse(x, y, r * 0.3, r * 0.3, fill=(180, 40, 30) if r < 0.05 else (60, 60, 60),
+                  z=400 * r)
     c.signs(int(rng.integers(1, 3)), (0.12, 0.2), SIGN_STYLES[1:2])
 
 
@@ -789,34 +833,36 @@ def tile_metal_ceiling(c):
     skylights, high-bay lamps, sprinkler pipes, ducts and cable trays."""
     rng = c.rng
     base = c.color
-    for x in np.arange(0, c.sx, 0.25):  # ribs
-        c.rect(x, 0, 0.08, c.sy, fill=shade(base, 0.85))
+    for x in np.arange(0, c.sx, 0.25):  # ribs (troughs of the sheet)
+        c.rect(x, 0, 0.08, c.sy, fill=shade(base, 0.85), z=-20.0)
     for y in np.arange(0, c.sy, 2.0):  # sheet laps
-        c.rect(0, y, c.sx, 0.015, fill=shade(base, 0.6))
+        c.rect(0, y, c.sx, 0.015, fill=shade(base, 0.6), z=-3.0)
     c.modulate(3.0, 0.1)
     for _ in range(int(rng.integers(3, 6))):  # insulation panels
         x, y = c.rand_xy()
         c.rect(x, y, rng.uniform(2.0, 5.0), rng.uniform(1.0, 3.0), fill=(225, 222, 210),
-               outline=(150, 150, 140), width=0.02)
+               outline=(150, 150, 140), width=0.02, z=30.0, zo=26.0)
     for x in np.arange(rng.uniform(0, 1), c.sx, 4.0):  # purlins
-        c.rect(x, 0, 0.15, c.sy, fill=(70, 75, 82))
+        c.rect(x, 0, 0.15, c.sy, fill=(70, 75, 82), z=150.0)
     for _ in range(int(rng.integers(1, 3))):  # skylights
         x, y = c.rand_xy()
-        c.rect(x, y, 1.0, 3.0, fill=(240, 245, 250), outline=(80, 80, 85), width=0.05)
+        c.rect(x, y, 1.0, 3.0, fill=(240, 245, 250), outline=(80, 80, 85), width=0.05, z=-15.0,
+               zo=5.0)
     for _ in range(int(rng.integers(5, 9))):  # lamps
         x, y = c.rand_xy()
-        c.ellipse(x, y, 0.25, 0.25, fill=(60, 60, 65))
-        c.ellipse(x, y, 0.18, 0.18, fill=(255, 252, 235))
+        c.ellipse(x, y, 0.25, 0.25, fill=(60, 60, 65), z=300.0)
+        c.ellipse(x, y, 0.18, 0.18, fill=(255, 252, 235), z=290.0)
     for _ in range(int(rng.integers(1, 3))):  # sprinkler pipes
         y = rng.uniform(0, c.sy)
-        c.rect(0, y, c.sx, 0.06, fill=(180, 35, 30))
+        c.rect(0, y, c.sx, 0.06, fill=(180, 35, 30), z=120.0)
         for x in np.arange(rng.uniform(0, 3), c.sx, 3.0):
-            c.ellipse(x, y + 0.03, 0.04, 0.04, fill=(200, 160, 40))
+            c.ellipse(x, y + 0.03, 0.04, 0.04, fill=(200, 160, 40), z=135.0)
     if rng.random() < 0.8:  # a duct
         y = rng.uniform(0, c.sy)
-        c.rect(0, y, c.sx, 0.6, fill=(185, 188, 192), outline=(120, 122, 125), width=0.02)
+        c.rect(0, y, c.sx, 0.6, fill=(185, 188, 192), outline=(120, 122, 125), width=0.02,
+               z=250.0, zo=240.0)
         for x in np.arange(0, c.sx, 1.5):
-            c.rect(x, y, 0.04, 0.6, fill=(140, 142, 145))
+            c.rect(x, y, 0.04, 0.6, fill=(140, 142, 145), z=262.0)
     c.grit(6000, (0.004, 0.012), base, (0.6, 1.3))
     c.blotches(20, (0.3, 1.0), (60, 50, 40), (15, 40))
 
@@ -829,28 +875,32 @@ def tile_tunnel_wall(c):
     c.modulate(3.0, 0.12)
     c.modulate(0.5, 0.05)
     c.blotches(15, (0.3, 1.5), (30, 28, 26), (15, 40))  # soot
-    _joints(c, 6.0, c.sy, 0.03, shade(base, 0.45))
-    c.grit(12000, (0.003, 0.01), base, (0.55, 1.3))
+    _joints(c, 6.0, c.sy, 0.03, shade(base, 0.45), z=-10.0)  # segment joints
+    c.grit(12000, (0.003, 0.01), base, (0.55, 1.3), z=(-1.5, 0.3))
     c.cracks(10, 0.2, (4, 15), (0.003, 0.01), shade(base, 0.4))
     for _ in range(3):  # cable trays and cables
         y = rng.uniform(0, c.sy)
-        c.rect(0, y, c.sx, 0.12, fill=(120, 122, 125), outline=(70, 70, 72), width=0.01)
+        c.rect(0, y, c.sx, 0.12, fill=(120, 122, 125), outline=(70, 70, 72), width=0.01, z=80.0,
+               zo=85.0)
         for x in np.arange(0, c.sx, 1.0):
-            c.rect(x, y - 0.03, 0.05, 0.18, fill=(60, 60, 62))
+            c.rect(x, y - 0.03, 0.05, 0.18, fill=(60, 60, 62), z=100.0)
     for y0 in rng.uniform(0, c.sy, 2):  # reflectors
         for x in np.arange(rng.uniform(0, 2.0), c.sx, 2.0):
-            c.rect(x, y0, 0.1, 0.05, fill=(250, 250, 240) if rng.random() < 0.5 else (240, 160, 30))
+            c.rect(x, y0, 0.1, 0.05, fill=(250, 250, 240) if rng.random() < 0.5 else (240, 160, 30),
+                   z=10.0)
     for _ in range(int(rng.integers(1, 3))):  # emergency signs and cabinets
         x, y = c.rand_xy()
-        c.rect(x, y, 0.8, 0.4, fill=(30, 130, 60))
-        c.text(x + 0.1, y + 0.1, 0.2, 'EXIT', (245, 245, 245))
+        c.rect(x, y, 0.8, 0.4, fill=(30, 130, 60), z=5.0)
+        c.text(x + 0.1, y + 0.1, 0.2, 'EXIT', (245, 245, 245), z=6.0)
         x, y = c.rand_xy()
-        c.rect(x, y, 0.7, 1.0, fill=(230, 120, 30), outline=(120, 60, 20), width=0.02)
-        c.text(x + 0.12, y + 0.35, 0.25, 'SOS', (245, 245, 245))
+        c.rect(x, y, 0.7, 1.0, fill=(230, 120, 30), outline=(120, 60, 20), width=0.02, z=60.0,
+               zo=56.0)
+        c.text(x + 0.12, y + 0.35, 0.25, 'SOS', (245, 245, 245), z=61.0)
     for _ in range(2):  # distance plates
         x, y = c.rand_xy()
-        c.rect(x, y, 0.5, 0.3, fill=(245, 245, 245), outline=(30, 30, 30), width=0.015)
-        c.text(x + 0.07, y + 0.07, 0.16, f'{int(rng.integers(0, 999)):03d}', (20, 20, 20))
+        c.rect(x, y, 0.5, 0.3, fill=(245, 245, 245), outline=(30, 30, 30), width=0.015, z=3.0,
+               zo=4.0)
+        c.text(x + 0.07, y + 0.07, 0.16, f'{int(rng.integers(0, 999)):03d}', (20, 20, 20), z=4.0)
 
 
 def tile_facade_brick(c):
@@ -860,16 +910,17 @@ def tile_facade_brick(c):
     base = (150, 80, 60)
     bw, bh, m = 0.24, 0.0725, 0.01  # brick and joint, 8 m / 32 = 0.25, 8 m / 96 = 0.0833
     jc = (175, 170, 160)
-    c.rect(0, 0, c.sx, c.sy, fill=jc)
+    c.rect(0, 0, c.sx, c.sy, fill=jc, z=-8.0)  # mortar
     for j, y in enumerate(np.arange(0, c.sy - 1e-9, bh + m + 0.0008)):
         off = (j % 2) * (bw + m) / 2
         for x in np.arange(0, c.sx - 1e-9, bw + m):
-            c.rect(x + off, y, bw, bh, fill=shade(base, rng.uniform(0.7, 1.25)))
+            c.rect(x + off, y, bw, bh, fill=shade(base, rng.uniform(0.7, 1.25)),
+                   z=c._z((-1.0, 1.0)))
     c.modulate(2.0, 0.1)
     for fy in range(2):  # windows: two floors of three
         for fx in range(3):
             c.window(0.6 + fx * 2.66 + rng.uniform(-0.1, 0.1), 0.9 + fy * 4.0, 1.2, 1.5)
-    c.grit(3000, (0.006, 0.015), (90, 60, 50), (0.5, 1.2))
+    c.grit(3000, (0.006, 0.015), (90, 60, 50), (0.5, 1.2), z=(-1.5, 0.0))
     c.blotches(20, (0.3, 1.0), (40, 35, 30), (15, 40))
     c.posters(4, 0.9)
     c.posters(12, 0.3)
@@ -881,15 +932,15 @@ def tile_facade_concrete(c):
     rng = c.rng
     base = c.color
     c.modulate(2.0, 0.1)
-    _joints(c, 2.0, 2.0, 0.02, shade(base, 0.48))
+    _joints(c, 2.0, 2.0, 0.02, shade(base, 0.48), z=-8.0)
     for x in np.arange(0, c.sx, 2.0):
         for y in np.arange(0, c.sy, 2.0):
             for bx, by in ((0.1, 0.1), (1.9, 0.1), (0.1, 1.9), (1.9, 1.9)):
-                c.ellipse(x + bx, y + by, 0.025, 0.025, fill=shade(base, 0.35))
+                c.ellipse(x + bx, y + by, 0.025, 0.025, fill=shade(base, 0.35), z=5.0)
     for fy in range(2):
         for fx in range(2):
             c.window(1.2 + fx * 4.0 + rng.uniform(-0.1, 0.1), 1.2 + fy * 4.0, 1.6, 1.3)
-    c.grit(8000, (0.005, 0.015), base, (0.5, 1.3))
+    c.grit(8000, (0.005, 0.015), base, (0.5, 1.3), z=(-1.0, 0.3))
     c.cracks(30, 0.12, (4, 12), (0.004, 0.01), (70, 68, 64))
     c.blotches(30, (0.3, 1.2), (40, 38, 34), (15, 40))
     c.posters(3, 1.2)
@@ -903,47 +954,104 @@ class Tile:
     variants: int
     color: tuple  # base color
     draw: object  # draw(canvas)
-    upright: bool = False  # for walls: MVSim maps the first image row to the bottom
+    on: str = 'floor'  # 'floor', 'wall' or 'ceiling' (see make_tile())
+    normal_div: int = 1  # the normal map has 1/normal_div of the pixels per side
 
 
 # Repeat sizes: large, so that a view rarely shows a detail twice; walls are
 # 3 m (indoor) to 8 m tall, which bounds their vertical repeat.
 TILES = {
-    'asphalt': Tile((32, 32), (4096, 4096), 2, (62, 64, 68), tile_asphalt),
-    'parking': Tile((32, 32), (4096, 4096), 2, (70, 71, 74), tile_parking),
+    'asphalt': Tile((32, 32), (4096, 4096), 2, (62, 64, 68), tile_asphalt, normal_div=2),
+    'parking': Tile((32, 32), (4096, 4096), 2, (70, 71, 74), tile_parking, normal_div=2),
     'paving': Tile((16, 16), (2048, 2048), 2, (170, 166, 158), tile_paving),
     'floor_tiles': Tile((16, 16), (2048, 2048), 3, (196, 194, 186), tile_floor_tiles),
-    'concrete_floor': Tile((32, 32), (4096, 4096), 1, (150, 150, 144), tile_concrete_floor),
+    'concrete_floor': Tile((32, 32), (4096, 4096), 1, (150, 150, 144), tile_concrete_floor,
+                           normal_div=2),
     'greenhouse_floor': Tile((12, 12), (2048, 2048), 1, (52, 56, 54), tile_greenhouse_floor),
-    'wall_paint': Tile((12, 3), (2048, 512), 3, (232, 228, 218), tile_wall_paint, True),
-    'concrete_wall': Tile((16, 8), (2048, 1024), 2, (165, 163, 156), tile_concrete_wall, True),
+    'wall_paint': Tile((12, 3), (2048, 512), 3, (232, 228, 218), tile_wall_paint, 'wall',
+                       normal_div=2),
+    'concrete_wall': Tile((16, 8), (2048, 1024), 2, (165, 163, 156), tile_concrete_wall, 'wall'),
     'greenhouse_wall': Tile((12, 6), (2048, 1024), 1, (212, 218, 216), tile_greenhouse_wall,
-                            True),
-    'ceiling_tiles': Tile((12, 12), (2048, 2048), 1, (232, 230, 222), tile_ceiling_tiles),
-    'metal_ceiling': Tile((16, 16), (2048, 2048), 1, (176, 180, 184), tile_metal_ceiling),
+                            'wall'),
+    'ceiling_tiles': Tile((12, 12), (2048, 2048), 1, (232, 230, 222), tile_ceiling_tiles,
+                          'ceiling'),
+    'metal_ceiling': Tile((16, 16), (2048, 2048), 1, (176, 180, 184), tile_metal_ceiling,
+                          'ceiling'),
     # Not used by any plane yet (MVSim cannot texture blocks):
-    'tunnel_wall': Tile((12, 12), (2048, 2048), 1, (160, 156, 148), tile_tunnel_wall, True),
-    'facade_brick': Tile((8, 8), (2048, 2048), 1, (150, 80, 60), tile_facade_brick, True),
-    'facade_concrete': Tile((8, 8), (2048, 2048), 1, (170, 168, 160), tile_facade_concrete, True),
+    'tunnel_wall': Tile((12, 12), (2048, 2048), 1, (160, 156, 148), tile_tunnel_wall, 'wall'),
+    'facade_brick': Tile((8, 8), (2048, 2048), 1, (150, 80, 60), tile_facade_brick, 'wall'),
+    'facade_concrete': Tile((8, 8), (2048, 2048), 1, (170, 168, 160), tile_facade_concrete, 'wall'),
 }
 
 # Palette size of the tile PNGs (smaller files, no visible loss).
 TILE_COLORS = 256
 
 
-def tile_file(family, variant):
-    return f'{family}_{variant}.png'
+# Normal maps: the height map is softened by a Gaussian of NORMAL_BLUR pixels
+# (rounded edges) and its slopes, at true scale, clipped to NORMAL_MAX_SLOPE.
+# Large tiles, tiles used by many planes (GPU memory) and terrains have
+# coarser normal maps than albedo (repository size): terrains at least
+# GROUND_NORMAL_PX m per pixel and at most GROUND_NORMAL_MAX pixels.
+NORMAL_BLUR = 0.7
+NORMAL_MAX_SLOPE = 3.0
+NORMAL_STRENGTH = 2.5  # slopes exaggerated: details narrower than a pixel lose depth
+GROUND_NORMAL_PX = 0.25
+GROUND_NORMAL_MAX = 2.5e6
+
+
+def downsample(h, fr, fc):
+    """Mean of fr x fc pixel blocks (edges replicated up to whole blocks)."""
+    pr, pc = -h.shape[0] % fr, -h.shape[1] % fc
+    h = np.pad(h, ((0, pr), (0, pc)), mode='edge')
+    return h.reshape(h.shape[0] // fr, fr, h.shape[1] // fc, fc).mean(axis=(1, 3))
+
+
+def tile_file(family, variant, normal=False):
+    return f'{family}_{variant}_normal.png' if normal else f'{family}_{variant}.png'
+
+
+def normal_map(h, px_mm, wrap=True):
+    """OpenGL normal map (RGB, green towards the image top, as MVSim expects)
+    of a height map h [mm] with pixels of px_mm = (along rows, along
+    columns) mm. wrap: seamless (tiles)."""
+    h = gaussian_filter(np.asarray(h, dtype=np.float64), NORMAL_BLUR,
+                        mode='wrap' if wrap else 'nearest')
+    if wrap:
+        d_row = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px_mm[0])
+        d_col = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px_mm[1])
+    else:
+        d_row, d_col = np.gradient(h, px_mm[0], px_mm[1])
+    k = NORMAL_STRENGTH
+    nx = np.clip(-k * d_col, -NORMAL_MAX_SLOPE, NORMAL_MAX_SLOPE)
+    ny = np.clip(k * d_row, -NORMAL_MAX_SLOPE, NORMAL_MAX_SLOPE)  # image up = -rows
+    nz = 1.0 / np.sqrt(nx * nx + ny * ny + 1.0)
+    n = np.stack([nx * nz, ny * nz, nz], axis=-1)
+    return Image.fromarray(np.round(n * 127.5 + 127.5).astype(np.uint8), 'RGB')
 
 
 def make_tile(family, variant):
-    """One tile image (palette PNG-ready), from a seed of its name."""
+    """One tile: (albedo as a palette image, normal map), from seeds of its
+    name, for MVSim's planes:
+    - walls: both images upside down (MVSim maps the first image row to the
+      wall base), and the relief inverted: the triangles of both faces of a
+      vertical_plane have their normal into the wall, and the shader flips
+      the whole normal (normal map included) to face the camera.
+    - ceilings: relief drawn as seen from below, inverted for the same reason
+      (the plane normal is +z)."""
     t = TILES[family]
     rng = np.random.default_rng(_hash(f'{family}/{variant}'))
-    c = Canvas(t.size, t.px, t.color, rng, variant)
+    c = Canvas(t.size, t.px, t.color, rng, variant, hseed=_hash(f'{family}/{variant}/relief'))
     t.draw(c)
-    img = c.img.transpose(Image.Transpose.FLIP_TOP_BOTTOM) if t.upright else c.img
-    return img.quantize(colors=TILE_COLORS, method=Image.Quantize.MEDIANCUT,
+    img, h = c.img, np.asarray(c.hmap)
+    if t.on in ('wall', 'ceiling'):
+        h = -h
+    if t.on == 'wall':
+        img, h = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM), h[::-1]
+    albedo = img.quantize(colors=TILE_COLORS, method=Image.Quantize.MEDIANCUT,
                           dither=Image.Dither.NONE)
+    f = t.normal_div
+    px_mm = 1000.0 / c.k * f
+    return albedo, normal_map(downsample(h, f, f), (px_mm, px_mm))
 
 
 # ---------------------------------------------------------------------------
@@ -993,7 +1101,9 @@ def scatter(X, Y, cell, seed, density, size, aspect=(1.0, 1.0), kind='ellipse'):
     """Shapes scattered on a jittered lattice of `cell` m (at most one per
     cell, present with probability `density`), of half-size `size` = (min,
     max) m (<= cell / 4), random aspect ratio and orientation. Returns the
-    mask and a per-shape random value in [0, 1) (to pick colors)."""
+    mask, a per-shape random value in [0, 1) (to pick colors) and the
+    normalized squared distance to the shape center (0 at the center, 1 at
+    the border; for relief profiles)."""
     ix = np.floor(X / cell).astype(np.int64)
     iy = np.floor(Y / cell).astype(np.int64)
     h = [_hash01(ix, iy, seed + 7919 * k) for k in range(6)]
@@ -1007,81 +1117,111 @@ def scatter(X, Y, cell, seed, density, size, aspect=(1.0, 1.0), kind='ellipse'):
     v = -dx * np.sin(ang) + dy * np.cos(ang)
     rv = r * (aspect[0] + (aspect[1] - aspect[0]) * h[4])
     if kind == 'rect':
-        inside = (np.abs(u) < r) & (np.abs(v) < rv)
+        q = np.maximum(np.abs(u) / r, np.abs(v) / rv) ** 2
     else:
-        inside = (u / r) ** 2 + (v / rv) ** 2 < 1.0
-    return inside & (h[5] < density), _hash01(ix, iy, seed + 31337)
+        q = (u / r) ** 2 + (v / rv) ** 2
+    return (q < 1.0) & (h[5] < density), _hash01(ix, iy, seed + 31337), q
 
 
-def _layer(rgb, X, Y, res, colors, cell, seed, density, size, aspect=(1.0, 1.0), kind='ellipse'):
-    """Paints scattered shapes (see scatter()) with one of `colors` each;
-    skipped if they would be smaller than about two pixels of `res` m."""
+def _layer(rgb, hm, X, Y, res, colors, cell, seed, density, size, aspect=(1.0, 1.0),
+           kind='ellipse', z=0.0):
+    """Paints scattered shapes (see scatter()) with one of `colors` each, and
+    raises them by up to `z` mm in the height map hm (domes; None: no
+    relief); skipped if they would be smaller than about two pixels of `res`
+    m."""
     if 2 * size[1] < 2 * res:
         return
-    mask, pick = scatter(X, Y, cell, seed, density, size, aspect, kind)
+    mask, pick, q = scatter(X, Y, cell, seed, density, size, aspect, kind)
     idx = np.minimum((pick * len(colors)).astype(int), len(colors) - 1)
     for k, col in enumerate(colors):
         rgb[mask & (idx == k)] = col
+    if hm is not None:
+        hm[mask] += z * (1.0 - q[mask])
 
 
-def ground_grass(X, Y, rgb, res, seed):
+def _relief(hm, X, Y, cell, seed, amp):
+    """Gentle random relief of about +-amp mm with bumps of `cell` m."""
+    if hm is not None:
+        hm += 2.0 * amp * (fbm(X, Y, cell, seed, 2) - 0.5)
+
+
+def ground_grass(X, Y, rgb, hm, res, seed):
     """Meadow: lush, mown and dry zones, worn paths, bare patches, tufts,
-    clumps, flowers, stones and molehills."""
+    clumps, flowers, stones and molehills. Relief: gentle bumps, sunken
+    paths and bare patches, raised tufts, stones and molehills."""
     z = fbm(X, Y, 40.0, seed)
     rgb[:] = (112, 140, 76)
     rgb[z > 0.56] = (96, 128, 66)
     rgb[z < 0.42] = (138, 150, 88)
     rgb[z < 0.34] = (160, 156, 104)
+    _relief(hm, X, Y, 1.0, seed + 7, 25.0)
     p = fbm(X, Y, 25.0, seed + 1, 3)
-    rgb[np.abs(p - 0.5) < 0.012] = (140, 122, 88)  # worn paths
+    path = np.abs(p - 0.5) < 0.012
+    rgb[path] = (140, 122, 88)  # worn paths
     d = fbm(X, Y, 3.0, seed + 2, 3)
-    rgb[d > 0.72] = (128, 110, 78)  # bare patches
-    _layer(rgb, X, Y, res, [(76, 108, 52), (150, 160, 96), (86, 120, 58)],
-           0.6, seed + 3, 0.8, (0.06, 0.14), (0.4, 1.0))  # tufts
-    _layer(rgb, X, Y, res, [(70, 100, 50), (176, 170, 120), (200, 196, 160)],
-           1.3, seed + 4, 0.5, (0.1, 0.3), (0.5, 1.0))  # clumps, flowers
-    _layer(rgb, X, Y, res, [(150, 146, 136), (120, 116, 108)],
-           2.5, seed + 5, 0.3, (0.08, 0.3), (0.5, 0.9), 'rect')  # stones
-    _layer(rgb, X, Y, res, [(104, 84, 60)], 9.0, seed + 6, 0.25, (0.25, 0.45))  # molehills
+    bare = d > 0.72
+    rgb[bare] = (128, 110, 78)  # bare patches
+    if hm is not None:
+        hm[path] -= 40.0
+        hm[bare] -= 15.0
+    _layer(rgb, hm, X, Y, res, [(76, 108, 52), (150, 160, 96), (86, 120, 58)],
+           0.6, seed + 3, 0.8, (0.06, 0.14), (0.4, 1.0), z=40.0)  # tufts
+    _layer(rgb, hm, X, Y, res, [(70, 100, 50), (176, 170, 120), (200, 196, 160)],
+           1.3, seed + 4, 0.5, (0.1, 0.3), (0.5, 1.0), z=60.0)  # clumps, flowers
+    _layer(rgb, hm, X, Y, res, [(150, 146, 136), (120, 116, 108)],
+           2.5, seed + 5, 0.3, (0.08, 0.3), (0.5, 0.9), 'rect', z=70.0)  # stones
+    _layer(rgb, hm, X, Y, res, [(104, 84, 60)], 9.0, seed + 6, 0.25, (0.25, 0.45),
+           z=150.0)  # molehills
 
 
-def ground_forest_floor(X, Y, rgb, res, seed):
+def ground_forest_floor(X, Y, rgb, hm, res, seed):
     """Forest floor: leaf litter, moss, needles and dark soil zones, leaves,
-    twigs, stones and fern patches."""
+    twigs, stones and fern patches. Relief: litter bumps, moss cushions,
+    raised leaves, twigs, stones and ferns."""
     z = fbm(X, Y, 18.0, seed)
     rgb[:] = (112, 92, 62)
     rgb[z > 0.58] = (82, 102, 56)  # moss
     rgb[z < 0.40] = (132, 104, 68)  # needles
     rgb[z < 0.32] = (74, 62, 46)  # soil
+    _relief(hm, X, Y, 0.8, seed + 7, 30.0)
+    if hm is not None:
+        hm[z > 0.58] += 15.0
+        hm[z < 0.32] -= 10.0
     d = fbm(X, Y, 2.5, seed + 1, 3)
     rgb[d > 0.70] = (96, 76, 52)
     rgb[d < 0.25] = (92, 112, 60)
-    _layer(rgb, X, Y, res, [(160, 110, 50), (140, 80, 40), (180, 150, 70), (90, 70, 45)],
-           0.3, seed + 2, 0.8, (0.03, 0.07), (0.4, 0.8))  # leaves
-    _layer(rgb, X, Y, res, [(70, 52, 36), (120, 96, 70)],
-           1.6, seed + 3, 0.5, (0.2, 0.4), (0.06, 0.12), 'rect')  # twigs
-    _layer(rgb, X, Y, res, [(140, 138, 130), (100, 100, 96)],
-           2.0, seed + 4, 0.35, (0.1, 0.35), (0.6, 1.0), 'rect')  # stones
-    _layer(rgb, X, Y, res, [(70, 110, 50)], 3.0, seed + 5, 0.3, (0.3, 0.7), (0.5, 1.0))  # ferns
+    _layer(rgb, hm, X, Y, res, [(160, 110, 50), (140, 80, 40), (180, 150, 70), (90, 70, 45)],
+           0.3, seed + 2, 0.8, (0.03, 0.07), (0.4, 0.8), z=10.0)  # leaves
+    _layer(rgb, hm, X, Y, res, [(70, 52, 36), (120, 96, 70)],
+           1.6, seed + 3, 0.5, (0.2, 0.4), (0.06, 0.12), 'rect', z=30.0)  # twigs
+    _layer(rgb, hm, X, Y, res, [(140, 138, 130), (100, 100, 96)],
+           2.0, seed + 4, 0.35, (0.1, 0.35), (0.6, 1.0), 'rect', z=80.0)  # stones
+    _layer(rgb, hm, X, Y, res, [(70, 110, 50)], 3.0, seed + 5, 0.3, (0.3, 0.7), (0.5, 1.0),
+           z=100.0)  # ferns
 
 
-def ground_rocky(X, Y, rgb, res, seed):
+def ground_rocky(X, Y, rgb, hm, res, seed):
     """Rough ground: dry earth, dark soil, gravel and dry grass zones, crack
-    lines, rocks, pebbles and shrubs."""
+    lines, rocks, pebbles and shrubs. Relief: bumps, deep cracks, raised
+    pebbles, rocks and shrubs."""
     z = fbm(X, Y, 30.0, seed)
     rgb[:] = (164, 146, 112)
     rgb[z > 0.58] = (130, 112, 84)
     rgb[z < 0.40] = (150, 148, 138)  # gravel
+    _relief(hm, X, Y, 1.5, seed + 7, 40.0)
     g = fbm(X, Y, 8.0, seed + 1, 3)
     rgb[(g > 0.66) & (z > 0.45)] = (150, 150, 92)  # dry grass
     c = fbm(X, Y, 4.0, seed + 2, 3)
-    rgb[np.abs(c - 0.5) < 0.01] = (96, 82, 62)  # cracks
-    _layer(rgb, X, Y, res, [(120, 116, 108), (180, 172, 156), (100, 90, 74)],
-           0.5, seed + 3, 0.7, (0.03, 0.1), (0.5, 1.0), 'rect')  # pebbles
-    _layer(rgb, X, Y, res, [(110, 108, 104), (150, 146, 138), (84, 80, 76)],
-           2.2, seed + 4, 0.45, (0.15, 0.5), (0.5, 1.0), 'rect')  # rocks
-    _layer(rgb, X, Y, res, [(120, 126, 70), (170, 160, 100)],
-           1.2, seed + 5, 0.4, (0.08, 0.2), (0.3, 0.7))  # shrubs
+    crack = np.abs(c - 0.5) < 0.01
+    rgb[crack] = (96, 82, 62)  # cracks
+    if hm is not None:
+        hm[crack] -= 50.0
+    _layer(rgb, hm, X, Y, res, [(120, 116, 108), (180, 172, 156), (100, 90, 74)],
+           0.5, seed + 3, 0.7, (0.03, 0.1), (0.5, 1.0), 'rect', z=30.0)  # pebbles
+    _layer(rgb, hm, X, Y, res, [(110, 108, 104), (150, 146, 138), (84, 80, 76)],
+           2.2, seed + 4, 0.45, (0.15, 0.5), (0.5, 1.0), 'rect', z=150.0)  # rocks
+    _layer(rgb, hm, X, Y, res, [(120, 126, 70), (170, 160, 100)],
+           1.2, seed + 5, 0.4, (0.08, 0.2), (0.3, 0.7), z=200.0)  # shrubs
 
 
 GROUNDS = {'grass': ground_grass, 'forest_floor': ground_forest_floor, 'rocky': ground_rocky}
@@ -1114,11 +1254,13 @@ class Textures:
         if fam not in TILES:
             return ''
         t = TILES[fam]
-        f = tile_file(fam, _hash(f'{self.world}/{key}') % t.variants)
-        self.used.add(f)
+        v = _hash(f'{self.world}/{key}') % t.variants
+        f, fn = tile_file(fam, v), tile_file(fam, v, normal=True)
+        self.used.update((f, fn))
         return (f'<texture>{self.prefix}/{f}</texture>'
                 f'<texture_size_x>{t.size[0]:g}</texture_size_x>'
-                f'<texture_size_y>{t.size[1]:g}</texture_size_y>')
+                f'<texture_size_y>{t.size[1]:g}</texture_size_y>'
+                f'<normal_map>{self.prefix}/{fn}</normal_map>')
 
     def element(self, xml, label):
         """A plane's XML with its texture tags (before <cull_face>)."""
@@ -1126,16 +1268,27 @@ class Textures:
         return xml.replace('<cull_face>', tags + '<cull_face>', 1) if tags else xml
 
     def ground(self, label):
-        """paint(X, Y, rgb, res) of the bare ground of an elevation map of
-        class `label` (pixels of res m centered at X, Y), or None."""
+        """paint(X, Y, rgb, hm, res) of the bare ground of an elevation map of
+        class `label` (pixels of res m centered at X, Y; hm: height map in mm
+        to add the relief to, or None), or None."""
         fn = GROUNDS.get(self.family(label))
         if fn is None:
             return None
         seed = _hash(f'{self.world}/ground')
 
-        def paint(X, Y, rgb, res):
-            fn(X, Y, rgb, res, seed)
+        def paint(X, Y, rgb, hm, res):
+            fn(X, Y, rgb, hm, res, seed)
         return paint
+
+
+def ground_normal_map(hm, rx, ry):
+    """Normal map of a terrain height map hm [mm] with pixels of rx x ry m
+    (rows along x), coarser (GROUND_NORMAL_PX, GROUND_NORMAL_MAX)."""
+    fr = math.ceil(GROUND_NORMAL_PX / rx - 1e-9)
+    fc = math.ceil(GROUND_NORMAL_PX / ry - 1e-9)
+    while (hm.shape[0] / fr) * (hm.shape[1] / fc) > GROUND_NORMAL_MAX:
+        fr, fc = fr + 1, fc + 1
+    return normal_map(downsample(hm, fr, fc), (1000 * rx * fr, 1000 * ry * fc), wrap=False)
 
 
 def ground_res(lx, ly):

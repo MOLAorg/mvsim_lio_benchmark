@@ -138,10 +138,20 @@ then rebuild the worlds. Elevation maps get `terrain.png`, the bare ground
 painted per world in world coordinates (no repetition; pixel size from
 `ground_res()`, at most 4096 px per side), with the Terrain's `paint` on top.
 Blocks cannot be textured in MVSim yet: their classes are already mapped.
-The ray tracer ignores textures (rawlogs are byte-identical with and without
-them). Wall tiles are stored upside down (MVSim maps the first image row to
-the wall base). MVSim loads one copy of a tile per plane: keep wall tiles
-small (GPU memory).
+Every tile and terrain also has a normal map (`<tile>_normal.png`,
+`terrain_normal.png`; OpenGL convention, coarser than the albedo for large
+tiles and terrains) made from a height map drawn with the same shapes (relief
+in mm per shape, own random generator: the albedo does not depend on it).
+The ray tracer ignores textures and normal maps (rawlogs are byte-identical
+with and without them). Wall tiles are stored upside down (MVSim maps the
+first image row to the wall base). Wall and ceiling relief is stored
+inverted: the triangles of both faces of a `vertical_plane` (and a ceiling
+seen from below) have their normal away from the camera, and MRPT's shader
+flips the whole normal, normal map included. Checked with a low sun: grooves
+are dark on the side towards the light on both faces of a wall, on floors,
+roads and terrains. If MVSim ever orients wall triangles outwards, drop that
+inversion (`make_tile()`). MVSim loads one copy of a tile per plane: keep wall
+tiles small (GPU memory).
 
 ## Carriers and stairs
 

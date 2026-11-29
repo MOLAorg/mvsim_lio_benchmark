@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from mvsim_lio import textures  # noqa: E402
 from mvsim_lio import traj as T  # noqa: E402
 from mvsim_lio.plot import plot_world  # noqa: E402
-from mvsim_lio.world import TEXTURE_FILE  # noqa: E402
+from mvsim_lio.world import NORMAL_FILE, TEXTURE_FILE  # noqa: E402
 
 # Body clearance per platform: radius [m] and height band above the ground [m].
 BODY = {'car': (0.95, 0.3, 1.6), 'ugv': (0.40, 0.1, 0.9), 'legged': (0.30, 0.1, 0.7),
@@ -99,13 +99,19 @@ def build(name):
     tx = textures.Textures(world.name)
     (wdir / 'world.xml').write_text(world.to_xml(textures=tx))
     ter = world.terrain
-    tex = None
     if ter is not None:
         res = textures.ground_res(ter.xmax - ter.xmin, ter.ymax - ter.ymin)
-        tex = ter.texture(tx.ground(ter.label), res)
-    if tex is not None:
-        # Few colors: a palette PNG is small.
-        Image.fromarray(tex).quantize(colors=32, dither=Image.Dither.NONE).save(wdir / TEXTURE_FILE, optimize=True)
+        ground = tx.ground(ter.label)
+        if ground is not None:
+            tex, hm = ter.texture(ground, res, relief=True)
+            rx, ry = ter.texture_res(res)
+            textures.ground_normal_map(hm, rx, ry).save(wdir / NORMAL_FILE, optimize=True)
+        else:
+            tex = ter.texture()
+        if tex is not None:
+            # Few colors: a palette PNG is small.
+            Image.fromarray(tex).quantize(colors=32, dither=Image.Dither.NONE).save(
+                wdir / TEXTURE_FILE, optimize=True)
     missing = sorted(f for f in tx.used if not (ROOT / textures.TILE_DIR / f).exists())
     if missing:
         print(f'  MISSING TEXTURES (run tools/make_textures.py): {", ".join(missing)}')

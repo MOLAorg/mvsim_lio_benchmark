@@ -295,8 +295,10 @@ def paint_road(rgb, x, d, lo, hi, solid=(), dashed=(), line=0.3, dash=(4.0, 8.0)
         rgb[(np.abs(d - off) <= line / 2) & on] = C_MARKING
 
 
-# The painted ground of a world (Terrain.texture()), next to its world.xml.
+# The painted ground of a world (Terrain.texture()) and its normal map, next
+# to its world.xml.
 TEXTURE_FILE = 'terrain.png'
+NORMAL_FILE = 'terrain_normal.png'
 
 
 class Terrain:
@@ -330,35 +332,49 @@ class Terrain:
     def height(self, x, y):
         return self.f(np.asarray(x, dtype=float), np.asarray(y, dtype=float))
 
-    def texture(self, ground=None, ground_res=None):
+    def texture_res(self, ground_res=None):
+        """Pixel size (along x, along y) [m] of the ground texture."""
+        return self.paint_res if self.paint is not None else (ground_res, ground_res)
+
+    def texture(self, ground=None, ground_res=None, relief=False):
         """The ground texture as an RGB image (rows along X, columns along
         Y, the layout MVSim maps onto the mesh), or None if there is nothing
-        to paint. ground: optional ground(X, Y, rgb, res) that paints the
+        to paint. ground: optional ground(X, Y, rgb, hm, res) that paints the
         bare ground (textures.py) under `paint`, with pixels of ground_res m
-        (paint_res if the terrain has paint)."""
+        (paint_res if the terrain has paint). relief: also return the height
+        map of the bare ground [mm] (for its normal map; flat where `paint`
+        painted), as (rgb, hm)."""
         if self.paint is None and ground is None:
             return None
-        rx, ry = self.paint_res if self.paint is not None else (ground_res, ground_res)
+        rx, ry = self.texture_res(ground_res)
         nx = int(round((self.xmax - self.xmin) / rx))
         ny = int(round((self.ymax - self.ymin) / ry))
         xs = self.xmin + rx * (np.arange(nx) + 0.5)
         ys = self.ymin + ry * (np.arange(ny) + 0.5)
         rgb = np.empty((nx, ny, 3), dtype=np.uint8)
         rgb[:] = [int(self.color[i:i + 2], 16) for i in (1, 3, 5)]
+        hm = np.zeros((nx, ny), dtype=np.float32) if relief else None
         for i in range(0, nx, 256):  # in blocks of rows: bounded memory
             X, Y = np.meshgrid(xs[i:i + 256], ys, indexing='ij')
             block = rgb[i:i + 256]
+            hblock = None if hm is None else hm[i:i + 256]
             if ground is not None:
-                ground(X, Y, block, max(rx, ry))
+                ground(X, Y, block, hblock, max(rx, ry))
             if self.paint is not None:
+                before = block.copy()
                 self.paint(X, Y, block)
-        return rgb
+                if hblock is not None:
+                    hblock[(block != before).any(axis=-1)] = 0.0
+        return (rgb, hm) if relief else rgb
 
     def to_xml(self, textured=False):
-        """textured: the ground texture has a bare-ground layer (see texture())."""
+        """textured: the ground texture has a bare-ground layer (see texture()),
+        with a normal map."""
         rows = ';\n'.join(' '.join(f'{v:.3f}' for v in row) for row in self.Z)
         has_tex = self.paint is not None or textured
         tex = f'\n\t\t<texture_image>{TEXTURE_FILE}</texture_image>' if has_tex else ''
+        if textured:
+            tex += f'\n\t\t<normal_map_image>{NORMAL_FILE}</normal_map_image>'
         return (f'\t<element class="elevation_map">\n\t\t<resolution>{self.res}</resolution>\n'
                 f'\t\t<corner_min_x>{self.xmin}</corner_min_x>\n'
                 f'\t\t<corner_min_y>{self.ymin}</corner_min_y>\n'
