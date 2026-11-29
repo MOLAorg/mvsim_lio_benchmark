@@ -14,7 +14,12 @@ PATH (see README: it must include the timestamp rounding fix).
 
 Usage: tools/generate.py [--jobs 5] [--cores-per-job 8] [--first-core 0]
                          [--worlds a,b] [--variants os1_32-noisy-rolling,...] [--force]
-                         [--labels]
+                         [--labels] [--pack-images]
+
+Camera variants (rig os1_32_cam) also write <variant>_Images/ (PNG files the
+rawlog refers to; --pack-images moves them into <variant>_Images.tar), the
+GNSS epochs <variant>.<receiver>.gnss.txt and <variant>.gt.yaml (sensor
+calibration and ground truth).
 """
 import argparse
 import importlib.util
@@ -122,7 +127,25 @@ def moving_block_args(world, traj, work_dir):
     return traffic.write(tracks, work_dir / world / f'{traj}.traffic')
 
 
-def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False):
+def pack_images(odir, variant):
+    """Moves the camera images of a render (<variant>_Images/) into one
+    uncompressed tar file (PNGs are compressed already), which extracts back
+    to the folder the rawlog refers to. Few big files suit slow disks."""
+    images = odir / f'{variant}_Images'
+    tar = odir / f'{variant}_Images.tar'
+    if not images.is_dir():
+        return
+    tmp = tar.with_suffix('.tar.tmp')
+    subprocess.run(['tar', '-cf', str(tmp), '-C', str(odir), images.name], check=True)
+    n = len(subprocess.run(['tar', '-tf', str(tmp)], check=True, capture_output=True,
+                           text=True).stdout.splitlines())
+    if n != len(list(images.iterdir())) + 1:  # files and the folder itself
+        raise RuntimeError(f'{tmp}: {n} entries, the folder has {len(list(images.iterdir()))} files')
+    tmp.rename(tar)
+    shutil.rmtree(images)
+
+
+def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False, pack=False):
     rig, noise, shutter = variant.split('-')
     odir = out_dir / world / traj
     odir.mkdir(parents=True, exist_ok=True)
@@ -134,6 +157,8 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False)
     complete = rawlog.exists() and gt.exists() and (
         not log.exists() or 'Wrote vehicle ground truth' in log.read_text())
     if complete and not force:
+        if pack:
+            pack_images(odir, variant)
         return f'{world}/{traj}/{variant}: exists, skipped'
     dense = work_dir / world / f'{traj}.dense.tum'
     cmd = ['taskset', '-c', cores, GEN, str(ROOT / 'worlds' / world / 'world.xml'),
@@ -145,8 +170,10 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False)
         # Per-point semantic and instance labels; mixed returns are outliers.
         cmd += ['--labels', '--mixed-return-label', str(OUTLIER)]
     cmd += moving_block_args(world, traj, work_dir)
+    # Threads of the LiDAR ray tracer (TBB) and of Mesa's software renderer
+    # (llvmpipe, if used) within the job's cores:
     env = dict(os.environ, MVSIM_LIO_RIG=str(ROOT / 'rigs' / f'{rig}.rig.xml'),
-               TBB_NUM_THREADS=str(len(expand(cores))))
+               TBB_NUM_THREADS=str(len(expand(cores))), LP_NUM_THREADS=str(len(expand(cores))))
     if noise == 'real':
         errors = real_error_env(world, traj, rig)
         env.update(errors)
@@ -160,6 +187,8 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False)
         f.write(f'\n# exit code {r.returncode}, wall time {dt:.1f} s\n')
     if r.returncode != 0:
         return f'{world}/{traj}/{variant}: FAILED (see {log})'
+    if pack:
+        pack_images(odir, variant)
     return f'{world}/{traj}/{variant}: OK in {dt:.0f} s, {rawlog.stat().st_size / 1e6:.0f} MB'
 
 
@@ -188,6 +217,8 @@ def main():
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--labels', action='store_true',
                     help='store the per-point "label" and "instance" fields (tools/mvsim_lio/labels.py)')
+    ap.add_argument('--pack-images', action='store_true',
+                    help='move the camera images of each render into one <variant>_Images.tar')
     a = ap.parse_args()
 
     if not shutil.which(GEN):
@@ -223,7 +254,7 @@ def main():
     def task(args):
         cores = pool.get()
         try:
-            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels)
+            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels, a.pack_images)
         finally:
             pool.put(cores)
         print(msg, flush=True)

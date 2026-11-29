@@ -32,6 +32,14 @@ generated data is NOT in git; on the machine where it was made it lives in
    rendered.
    `--labels` adds the per-point `label`/`instance` fields (MRPT/mvsim#182);
    it does not change the points.
+   Cameras and GNSS: the rig `os1_32_cam` is `os1_32` plus a gray stereo pair
+   (752x480), a 190 deg Kannala-Brandt fisheye (640x640) and RTK and
+   single-point GNSS receivers with sky visibility. Its error model draws are
+   those of `os1_32` (`ERROR_MODEL_RIG`), so `os1_32_cam-real-rolling` has the
+   LiDAR and IMU data of `os1_32-real-rolling` byte for byte (checked: extra
+   sensors have their own noise streams). It needs MVSim with gray cameras
+   (MRPT/mvsim#203). `--pack-images` moves each render's `<variant>_Images/`
+   into one tar; jobs set `LP_NUM_THREADS` for Mesa's software renderer.
 4. `tools/screenshot.py`, `tools/validate_mola.py`, `tools/make_docs.py`
    (README tables between `<!-- BEGIN/END x -->` markers, per-world READMEs,
    `MANIFEST.tsv`, `SHA256SUMS`). Do not edit generated tables by hand.
@@ -43,7 +51,10 @@ generated data is NOT in git; on the machine where it was made it lives in
    `rawlog-to-euroc` (cameras and IMUs of a render to the EuRoC/ASL layout
    with Kalibr `camchain.yaml`/`imuN.yaml` from `<output>.gt.yaml`;
    `evaluation/vio/eval_vio.py` scores VIO estimates against its ground truth).
-   Runners of GPL methods (e.g. OpenVINS) are kept out of this BSD repo.
+   Runners of GPL methods are kept out of this BSD repo: OpenVINS runs with
+   `ov_euroc` (github.com/MOLAorg/ov_euroc, GPL-3.0: offline runner and
+   `make_openvins_config.py`; dynamic initialization, since the sequences
+   start from rest too gently for the static one).
 7. Hosting: the data is on the Hugging Face Hub, dataset `MOLAorg/MVSim-LIO`.
    Its card is `hf/README.md` (keep it in sync with this README, including the
    data access notes for AI agents). `tools/hf_stage.py`
