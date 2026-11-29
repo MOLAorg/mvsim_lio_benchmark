@@ -13,6 +13,13 @@ new instance id (e.g. the trunk and foliage of one tree).
 
 Textures (rendering only): `to_xml(textures=...)` gives each plane the tile
 of its semantic class, and Terrain.texture() paints the ground (textures.py).
+
+Lighting (rendering only): the sun direction and the ambient light of each
+world (World.sun, World.ambient) and its lamps (World.lamp()): point
+lights under the ceiling, optionally with a glowing panel on the ceiling,
+an intangible block that the ray tracer skips. Cylinders and spheres are drawn
+as polygons with enough sides to stay within CHORD_TOL of the exact shape
+that the ray tracer uses.
 """
 import math
 from contextlib import contextmanager
@@ -32,6 +39,50 @@ def _n(v, nd=3):
 def _d(v):
     """Geometry dimensions are rounded to 1 cm (fewer distinct block classes)."""
     return round(float(v), 2)
+
+
+# Visual tessellation of cylinders and spheres: sides of the polygon drawn
+# for a circle of radius r, so that its chords deviate at most CHORD_TOL m
+# from the circle, r (1 - cos(pi / N)), within SIDES.
+CHORD_TOL = 0.002
+SIDES = (16, 128)
+
+
+def sides(radius):
+    n = math.ceil(math.pi / math.acos(1.0 - CHORD_TOL / radius) - 1e-9)
+    return min(max(n, SIDES[0]), SIDES[1])
+
+
+# Lamps: the light is LAMP_DROP m below the ceiling given to World.lamp(),
+# and its panel (LAMP_MODEL, a 1 x 1 m square facing down, in the textures
+# directory) PANEL_DROP m below it.
+LAMP_MODEL = 'lamp.obj'
+LAMP_DROP = 0.1
+PANEL_DROP = 0.01
+
+
+@dataclass
+class Lamp:
+    """A point light whose intensity fades to zero at `range` m (no other
+    attenuation: broad, even light), casting shadows if `shadows`."""
+    x: float
+    y: float
+    z: float
+    range: float
+    diffuse: float
+    color: str
+    shadows: bool
+
+    def to_xml(self):
+        return (f'<point_light><position>{_n(self.x)} {_n(self.y)} {_n(self.z)}</position>'
+                f'<color>{self.color}</color><diffuse>{_n(self.diffuse, 2)}</diffuse>'
+                f'<specular>{_n(0.3 * self.diffuse, 2)}</specular>'
+                f'<attenuation_constant>1</attenuation_constant>'
+                f'<attenuation_linear>0</attenuation_linear>'
+                f'<attenuation_quadratic>0</attenuation_quadratic>'
+                f'<range>{_n(self.range, 2)}</range>'
+                f'<cast_shadows>{"true" if self.shadows else "false"}</cast_shadows>'
+                f'</point_light>')
 
 
 @dataclass
@@ -64,6 +115,10 @@ class World:
     inst: int = 0  # instance id of the primitives being added
     n_instances: int = 0
     n_unlabeled: int = 0  # primitives added outside any semantic() context
+    sun: tuple = (45.0, 70.0)  # azimuth and elevation of the sun [deg]
+    ambient: float = 0.4  # ambient light intensity
+    lamps: list = field(default_factory=list)
+    panels: list = field(default_factory=list)  # (x, y, z, yaw, lx, ly, color) of lamp panels
 
     # ------------------------------------------------------------------
     @contextmanager
@@ -145,7 +200,7 @@ class World:
         (vertical unless pitch/roll are given; pitch=pi/2 lays it along yaw)."""
         radius, length = _d(radius), _d(length)
         geom = (f'<geometry type="cylinder" radius="{radius}" '
-                f'length="{length}" vertex_count="16" />')
+                f'length="{length}" vertex_count="{sides(radius)}" />')
         horiz = abs(pitch) > 1e-6 or abs(roll) > 1e-6
         self._block(geom, (x, y, z0, yaw, pitch, roll), color, z0 - radius if horiz else z0)
         if abs(pitch) < 1e-6 and abs(roll) < 1e-6:
@@ -163,7 +218,7 @@ class World:
 
     def sphere(self, x, y, z, radius, color='#40a040'):
         radius = _d(radius)
-        geom = f'<geometry type="sphere" radius="{radius}" vertex_count="12" />'
+        geom = f'<geometry type="sphere" radius="{radius}" vertex_count="{sides(radius)}" />'
         self._block(geom, (x, y, z, 0.0, 0.0, 0.0), color, z - radius)
         self.footprints.append(Footprint('circle', (x, y, radius), z - radius, z + radius, color))
 
@@ -236,6 +291,47 @@ class World:
                              (pb[0] - nx, pb[1] - ny), (pa[0] - nx, pa[1] - ny)),
                     z0 + zl, z0 + zh, color))
 
+    def lamp(self, x, y, ceiling, range, diffuse, color='#fff4e6', shadows=False, panel=None,
+             yaw=0.0):
+        """A lamp under a ceiling at height `ceiling` (see Lamp). panel:
+        (lx, ly) of its glowing panel, rotated `yaw` rad, or None."""
+        self.lamps.append(Lamp(x, y, ceiling - LAMP_DROP, range, diffuse, color, shadows))
+        if panel is not None:
+            self.lamp_panel(x, y, ceiling, panel, color, yaw)
+
+    def lamp_panel(self, x, y, ceiling, size, color='#fff4e6', yaw=0.0):
+        """A glowing lamp panel of size (lx, ly) under a ceiling at `ceiling`."""
+        self.panels.append((x, y, ceiling - PANEL_DROP, yaw, size[0], size[1], color))
+
+    def _lights_xml(self):
+        out = ['\t<lights>\n\t\t<enable_shadows>true</enable_shadows>\n',
+               f'\t\t<light_azimuth_deg>{_n(self.sun[0], 1)}</light_azimuth_deg>\n',
+               f'\t\t<light_elevation_deg>{_n(self.sun[1], 1)}</light_elevation_deg>\n',
+               f'\t\t<light_ambient>{_n(self.ambient, 2)}</light_ambient>\n']
+        out.extend(f'\t\t{lamp.to_xml()}\n' for lamp in self.lamps)
+        out.append('\t</lights>\n')
+        return out
+
+    def _panels_xml(self, model, keep):
+        """Glowing lamp panels: intangible blocks (not ray-traced) with an
+        emissive model that casts no shadows."""
+        out = []
+        names = {}
+        for x, y, z, yaw, lx, ly, color in self.panels:
+            key = (lx, ly, color)
+            if key not in names:
+                names[key] = f'lamp{len(names):02d}'
+                out.append(
+                    f'<block:class name="{names[key]}"><static>true</static>'
+                    f'<skip_elevation_adjust/><intangible>true</intangible><visual>'
+                    f'<model_uri>{model}</model_uri><model_scale>{_n(lx)} {_n(ly)} 1</model_scale>'
+                    f'<model_color>{color}</model_color><model_emissive>{color}</model_emissive>'
+                    f'<cast_shadows>false</cast_shadows></visual></block:class>\n')
+            if keep(z):
+                out.append(f'<block class="{names[key]}"><init_pose3d>{_n(x)} {_n(y)} {_n(z)} '
+                           f'{_n(math.degrees(yaw), 2)} 0 0</init_pose3d></block>\n')
+        return out
+
     def set_terrain(self, terrain):
         """The world's elevation map: natural ground unless a semantic()
         context says otherwise."""
@@ -258,9 +354,10 @@ class World:
         out.append('\t  Generated by tools/build_worlds.py: edit the world.py next to this\n'
                    '\t  file and rebuild, do not edit this XML by hand.\n\t-->\n')
         out.append('\t<simul_timestep>0.01</simul_timestep>\n')
-        # Rendering-only settings (screenshots); ignored by mvsim-dataset-gen:
+        # GUI settings (screenshots); ignored by mvsim-dataset-gen:
         out.append('\t<gui><ortho>false</ortho><show_forces>false</show_forces></gui>\n')
-        out.append('\t<lights><enable_shadows>true</enable_shadows></lights>\n')
+        # Lights: rendering only (GUI, screenshots, cameras), not LiDAR or IMU:
+        out.extend(self._lights_xml())
         if self.terrain is not None:
             ground = textures is not None and textures.ground(self.terrain.label) is not None
             out.append(self.terrain.to_xml(textured=ground))
@@ -271,6 +368,9 @@ class World:
             out.append(f'<block:class name="{cls}"><static>true</static><skip_elevation_adjust/>'
                        f'{geom}</block:class>\n')
         out.extend(b for b, zm in zip(self.blocks, self.block_zmin) if keep(zm))
+        # After the other blocks, so that their default names do not change:
+        prefix = textures.prefix if textures is not None else TEXTURE_DIR
+        out.extend(self._panels_xml(f'{prefix}/{LAMP_MODEL}', keep))
         # The sensor rig: chosen at generation time with the MVSIM_LIO_RIG
         # environment variable (path to a rigs/*.rig.xml file).
         out.append('\t<include file="$env{MVSIM_LIO_RIG}" />\n')
@@ -294,6 +394,9 @@ def paint_road(rgb, x, d, lo, hi, solid=(), dashed=(), line=0.3, dash=(4.0, 8.0)
     for off in dashed:
         rgb[(np.abs(d - off) <= line / 2) & on] = C_MARKING
 
+
+# The shared textures directory, as seen from a world.xml (textures.TILE_PREFIX).
+TEXTURE_DIR = '../textures'
 
 # The painted ground of a world (Terrain.texture()) and its normal map, next
 # to its world.xml.

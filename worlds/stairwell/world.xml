@@ -11,7 +11,19 @@
 	-->
 	<simul_timestep>0.01</simul_timestep>
 	<gui><ortho>false</ortho><show_forces>false</show_forces></gui>
-	<lights><enable_shadows>true</enable_shadows></lights>
+	<lights>
+		<enable_shadows>true</enable_shadows>
+		<light_azimuth_deg>220</light_azimuth_deg>
+		<light_elevation_deg>35</light_elevation_deg>
+		<light_ambient>0.35</light_ambient>
+		<point_light><position>-4 0 3.15</position><color>#fff4e6</color><diffuse>0.6</diffuse><specular>0.18</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>16</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>8.5 0 3.15</position><color>#fff4e6</color><diffuse>0.55</diffuse><specular>0.17</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>8</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>-4 0 6.65</position><color>#fff4e6</color><diffuse>0.6</diffuse><specular>0.18</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>16</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>8.5 0 6.65</position><color>#fff4e6</color><diffuse>0.55</diffuse><specular>0.17</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>8</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>-4 0 10.15</position><color>#fff4e6</color><diffuse>0.6</diffuse><specular>0.18</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>16</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>8.5 0 10.15</position><color>#fff4e6</color><diffuse>0.55</diffuse><specular>0.17</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>8</range><cast_shadows>true</cast_shadows></point_light>
+		<point_light><position>12 0 10.15</position><color>#fff4e6</color><diffuse>0.5</diffuse><specular>0.15</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>12</range><cast_shadows>true</cast_shadows></point_light>
+	</lights>
 	<element class="horizontal_plane"><x_min>-30.0000</x_min><x_max>30.0000</x_max><y_min>-20.0000</y_min><y_max>20.0000</y_max><z>0.0000</z><color>#707068</color><texture>../textures/floor_tiles_1.png</texture><texture_size_x>16</texture_size_x><texture_size_y>16</texture_size_y><normal_map>../textures/floor_tiles_1_normal.png</normal_map><cull_face>NONE</cull_face><semantic_class>100</semantic_class></element>
 	<element class="vertical_plane"><x0>-15.0000</x0><y0>-8.0000</y0><x1>15.0000</x1><y1>-8.0000</y1><z>0.0000</z><height>3.2500</height><thickness>0.2500</thickness><color>#d0d0c8</color><texture>../textures/wall_paint_1.png</texture><texture_size_x>12</texture_size_x><texture_size_y>3</texture_size_y><normal_map>../textures/wall_paint_1_normal.png</normal_map><cull_face>NONE</cull_face><window position="0.0800" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.2200" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.3600" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.5000" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.6400" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.7800" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.9200" width="1.6000" z_min="0.9000" z_max="2.4000"/><semantic_class>102</semantic_class></element>
 	<element class="vertical_plane"><x0>-15.0000</x0><y0>8.0000</y0><x1>15.0000</x1><y1>8.0000</y1><z>0.0000</z><height>3.2500</height><thickness>0.2500</thickness><color>#d0d0c8</color><texture>../textures/wall_paint_2.png</texture><texture_size_x>12</texture_size_x><texture_size_y>3</texture_size_y><normal_map>../textures/wall_paint_2_normal.png</normal_map><cull_face>NONE</cull_face><window position="0.0800" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.2200" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.3600" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.5000" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.6400" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.7800" width="1.6000" z_min="0.9000" z_max="2.4000"/><window position="0.9200" width="1.6000" z_min="0.9000" z_max="2.4000"/><semantic_class>102</semantic_class></element>
@@ -61,17 +73,17 @@
 <block:class name="c0000"><static>true</static><skip_elevation_adjust/><color>#c8b898</color><geometry type="box" lx="1.8" ly="0.9" lz="0.04" /></block:class>
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#606060</color><geometry type="box" lx="0.05" ly="0.05" lz="0.72" /></block:class>
 <block:class name="c0002"><static>true</static><skip_elevation_adjust/><color>#e0e0d8</color><geometry type="box" lx="1.0" ly="0.4" lz="2.0" /></block:class>
-<block:class name="c0003"><static>true</static><skip_elevation_adjust/><color>#304060</color><geometry type="cylinder" radius="0.25" length="0.48" vertex_count="16" /></block:class>
-<block:class name="c0004"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.16" vertex_count="12" /></block:class>
-<block:class name="c0005"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.18" vertex_count="12" /></block:class>
-<block:class name="c0006"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.2" vertex_count="12" /></block:class>
-<block:class name="c0007"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.19" vertex_count="12" /></block:class>
-<block:class name="c0008"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.15" vertex_count="12" /></block:class>
-<block:class name="c0009"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.14" vertex_count="12" /></block:class>
-<block:class name="c0010"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.11" vertex_count="12" /></block:class>
-<block:class name="c0011"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.12" vertex_count="12" /></block:class>
-<block:class name="c0012"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.17" vertex_count="12" /></block:class>
-<block:class name="c0013"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.1" vertex_count="12" /></block:class>
+<block:class name="c0003"><static>true</static><skip_elevation_adjust/><color>#304060</color><geometry type="cylinder" radius="0.25" length="0.48" vertex_count="25" /></block:class>
+<block:class name="c0004"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.16" vertex_count="20" /></block:class>
+<block:class name="c0005"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.18" vertex_count="22" /></block:class>
+<block:class name="c0006"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.2" vertex_count="23" /></block:class>
+<block:class name="c0007"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.19" vertex_count="22" /></block:class>
+<block:class name="c0008"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.15" vertex_count="20" /></block:class>
+<block:class name="c0009"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.14" vertex_count="19" /></block:class>
+<block:class name="c0010"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.11" vertex_count="17" /></block:class>
+<block:class name="c0011"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.12" vertex_count="18" /></block:class>
+<block:class name="c0012"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.17" vertex_count="21" /></block:class>
+<block:class name="c0013"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.1" vertex_count="16" /></block:class>
 <block:class name="c0014"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.28" ly="1.9" lz="0.22" /></block:class>
 <block:class name="c0015"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.28" ly="1.9" lz="0.3" /></block:class>
 <block:class name="c0016"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="2.1" ly="4.4" lz="0.2" /></block:class>
@@ -80,7 +92,7 @@
 <block:class name="c0019"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="24.5" ly="16.0" lz="0.25" /></block:class>
 <block:class name="c0020"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="0.6" ly="16.0" lz="0.25" /></block:class>
 <block:class name="c0021"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="4.9" ly="5.8" lz="0.25" /></block:class>
-<block:class name="c0022"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.13" vertex_count="12" /></block:class>
+<block:class name="c0022"><static>true</static><skip_elevation_adjust/><color>#3f8f3a</color><geometry type="sphere" radius="0.13" vertex_count="18" /></block:class>
 <block:class name="c0023"><static>true</static><skip_elevation_adjust/><color>#b8b4ac</color><geometry type="box" lx="30.0" ly="16.0" lz="0.25" /></block:class>
 <block class="c0000"><init_pose3d>-12.15 -5.25 0.72 0 0 0</init_pose3d><semantic_class>105</semantic_class><instance_id>1</instance_id></block>
 <block class="c0001"><init_pose3d>-12.075 -5.205 0 0 0 0</init_pose3d><semantic_class>105</semantic_class><instance_id>1</instance_id></block>
@@ -351,5 +363,26 @@
 <block class="c0002"><init_pose3d>5.85 7.3 7 0 0 0</init_pose3d><semantic_class>107</semantic_class><instance_id>66</instance_id></block>
 <block class="c0003"><init_pose3d>2.25 3.6 7 0 0 0</init_pose3d><semantic_class>106</semantic_class><instance_id>67</instance_id></block>
 <block class="c0023"><init_pose3d>-15 -8 10.25 0 0 0</init_pose3d><semantic_class>101</semantic_class></block>
+<block:class name="lamp00"><static>true</static><skip_elevation_adjust/><intangible>true</intangible><visual><model_uri>../textures/lamp.obj</model_uri><model_scale>1.2 0.3 1</model_scale><model_color>#fff4e6</model_color><model_emissive>#fff4e6</model_emissive><cast_shadows>false</cast_shadows></visual></block:class>
+<block class="lamp00"><init_pose3d>-4 0 3.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12.5 0 3.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-8.25 0 3.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0.25 0 3.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>4.5 0 3.24 0 0 0</init_pose3d></block>
+<block:class name="lamp01"><static>true</static><skip_elevation_adjust/><intangible>true</intangible><visual><model_uri>../textures/lamp.obj</model_uri><model_scale>0.6 0.6 1</model_scale><model_color>#fff4e6</model_color><model_emissive>#fff4e6</model_emissive><cast_shadows>false</cast_shadows></visual></block:class>
+<block class="lamp01"><init_pose3d>8.5 0 3.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-4 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12.5 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-8.25 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0.25 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>4.5 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp01"><init_pose3d>8.5 0 6.74 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-4 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12.5 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-8.25 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0.25 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>4.5 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp01"><init_pose3d>8.5 0 10.24 0 0 0</init_pose3d></block>
+<block class="lamp01"><init_pose3d>12 0 10.24 0 0 0</init_pose3d></block>
 	<include file="$env{MVSIM_LIO_RIG}" />
 </mvsim_world>

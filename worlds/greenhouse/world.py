@@ -34,9 +34,24 @@ def hedge(w, rng, y, x0, x1):
             w.cylinder(x, y, 0.0, 0.02, 2.8, color='#a0a0a0')  # support strings / stems
 
 
+def lamps(w):
+    """Grow lights under the trusses: six lamps light the whole house, so all
+    of them are always on (no switching). No shadows: one open space. The
+    panels on every second truss over the span centers glow; they are not
+    lights. The roof blocks the sun (blocks always cast shadows), so the
+    ambient light stands in for the daylight through the glass."""
+    for x in (-32.0, 0.0, 32.0):
+        for y in (-10.0, 10.0):
+            w.lamp(x, y, HG - 0.3, 80.0, 0.3, color='#ffd8a8')
+    for x in np.arange(X0 + 4.0, X1, 8.0):
+        for y in SPANS:
+            w.lamp_panel(x, y, HG - 0.3, (0.7, 0.35), color='#ffd8a8')
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('greenhouse', __doc__, extent=(-55, 55, -26, 26))
+    w.sun, w.ambient = (230.0, 50.0), 0.4
     with w.semantic('floor'):
         w.hplane(-60, 60, -30, 30, 0.0, color='#a09880')
         w.box(-46.0, 0.0, 0.0, 4.0, 40.0, 0.05, 0.0, '#c0c0c0')  # concrete main corridor
@@ -89,6 +104,7 @@ def make_world():
             with w.semantic('other-structure'):
                 w.cylinder(CROP_X0, yc + dy, 0.06, 0.025, CROP_X1 - CROP_X0, yaw=0.0,
                            pitch=math.pi / 2, color='#c0c0c0')
+    lamps(w)
     return w
 
 

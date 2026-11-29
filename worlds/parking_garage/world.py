@@ -45,9 +45,28 @@ def parapets(w, z):
             w.box_between(xa, ya, xb, yb, z, 0.2, 1.1, '#c0bcb4')
 
 
+def lamps(w):
+    """Seven broad lamps over the aisle ring of the two covered levels (four
+    on the ground level, three on the first, which also gets daylight from
+    its open sides), all of them always on: two stacked levels of local
+    lamps would leave each view few lights of its own level and many
+    switches. Shadows: the slabs separate the levels. Tube fixtures glow
+    between the columns every 8 m; they are not lights."""
+    spots = {LEVELS[1]: [(-16.0, -AISLE_Y), (16.0, -AISLE_Y), (-16.0, AISLE_Y), (16.0, AISLE_Y)],
+             LEVELS[2]: [(-20.0, AISLE_Y), (20.0, AISLE_Y), (0.0, -AISLE_Y)]}
+    for z, xy in spots.items():
+        ceiling = z - SLAB
+        for x, y in xy:
+            w.lamp(x, y, ceiling, 45.0, 0.7, color='#f0f4ff', shadows=True)
+        for x in np.arange(-28.0, 28.1, 8.0):
+            for y in (-AISLE_Y, AISLE_Y):
+                w.lamp_panel(x, y, ceiling, (1.5, 0.15), color='#f0f4ff')
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('parking_garage', __doc__, extent=(-60, 60, -45, 45))
+    w.sun, w.ambient = (240.0, 30.0), 0.35
     with w.semantic('parking'):
         w.hplane(-70, 70, -55, 55, 0.0, color='#585858')
     hole_a = (RAMP_X0, RAMP_X1, Y0, -14.0)  # over ramp A (L0 -> L1), south strip
@@ -98,6 +117,7 @@ def make_world():
         props.building(w, rng, x, y, lx, ly, h)
     for x in np.arange(-30.0, 31.0, 10.0):
         props.tree(w, rng, x, -30.0, 0.0)
+    lamps(w)
     return w
 
 

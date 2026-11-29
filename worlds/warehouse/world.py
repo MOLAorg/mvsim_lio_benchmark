@@ -22,9 +22,23 @@ SCREENSHOTS = [
 ]
 
 
+def lamps(w):
+    """Six high-bay lamps light the whole hall, so all of them are always on
+    (no switching). No shadows: one open space, and the light reaches the
+    aisles between the racks. The panels over the aisles, between the
+    trusses, glow for the cameras; they are not lights."""
+    for x in (-30.0, 0.0, 30.0):
+        for y in (-19.0, 23.0):
+            w.lamp(x, y, H, 90.0, 0.4, color='#f4f6ff')
+    for x in np.arange(X0 + 9.0, X1 - 5.0, 6.0):
+        for y in [-19.0, 23.0] + [aisle_y(k) for k in range(6)]:
+            w.lamp_panel(x, y, H, (0.8, 0.8), color='#f4f6ff')
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('warehouse', __doc__, extent=(-55, 55, -40, 40))
+    w.sun, w.ambient = (150.0, 40.0), 0.3
     with w.semantic('floor'):
         w.hplane(-60, 60, -45, 45, 0.0, color='#9a9a94')
     # Hall shell. The ceiling is left out of the screenshots' way by drawing
@@ -68,6 +82,7 @@ def make_world():
         w.box(-30.6, -15.6, 0.0, 1.0, 1.2, 0.2, 0.3, '#303030')
     with w.semantic('ceiling'):
         w.hplane(X0, X1, Y0, Y1, H, color='#d8d8d0')
+    lamps(w)
     return w
 
 

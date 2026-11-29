@@ -33,6 +33,7 @@ def trail_b():
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('forest', __doc__, extent=(-100, 100, -100, 100))
+    w.sun, w.ambient = (205.0, 40.0), 0.35
     w.set_terrain(Terrain(ground, -100, 100, -100, 100, 0.5, color='#6f8a4a'))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
     ta = trail_a() + trail_a()[:1]

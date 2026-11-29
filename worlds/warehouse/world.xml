@@ -10,7 +10,18 @@
 	-->
 	<simul_timestep>0.01</simul_timestep>
 	<gui><ortho>false</ortho><show_forces>false</show_forces></gui>
-	<lights><enable_shadows>true</enable_shadows></lights>
+	<lights>
+		<enable_shadows>true</enable_shadows>
+		<light_azimuth_deg>150</light_azimuth_deg>
+		<light_elevation_deg>40</light_elevation_deg>
+		<light_ambient>0.3</light_ambient>
+		<point_light><position>-30 -19 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+		<point_light><position>-30 23 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+		<point_light><position>0 -19 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+		<point_light><position>0 23 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+		<point_light><position>30 -19 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+		<point_light><position>30 23 9.9</position><color>#f4f6ff</color><diffuse>0.4</diffuse><specular>0.12</specular><attenuation_constant>1</attenuation_constant><attenuation_linear>0</attenuation_linear><attenuation_quadratic>0</attenuation_quadratic><range>90</range><cast_shadows>false</cast_shadows></point_light>
+	</lights>
 	<element class="horizontal_plane"><x_min>-60.0000</x_min><x_max>60.0000</x_max><y_min>-45.0000</y_min><y_max>45.0000</y_max><z>0.0000</z><color>#9a9a94</color><texture>../textures/concrete_floor_0.png</texture><texture_size_x>32</texture_size_x><texture_size_y>32</texture_size_y><normal_map>../textures/concrete_floor_0_normal.png</normal_map><cull_face>NONE</cull_face><semantic_class>100</semantic_class></element>
 	<element class="vertical_plane"><x0>-45.0000</x0><y0>-30.0000</y0><x1>45.0000</x1><y1>-30.0000</y1><z>0.0000</z><height>10.0000</height><thickness>0.3000</thickness><color>#d0d0c8</color><texture>../textures/concrete_wall_1.png</texture><texture_size_x>16</texture_size_x><texture_size_y>8</texture_size_y><normal_map>../textures/concrete_wall_1_normal.png</normal_map><cull_face>NONE</cull_face><door position="0.2778" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.3667" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.4556" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.5444" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.6333" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.7222" width="3.2000" z_min="0.0000" z_max="4.0000"/><door position="0.9000" width="5.0000" z_min="0.0000" z_max="5.0000"/><semantic_class>102</semantic_class></element>
 	<element class="vertical_plane"><x0>-45.0000</x0><y0>30.0000</y0><x1>45.0000</x1><y1>30.0000</y1><z>0.0000</z><height>10.0000</height><thickness>0.3000</thickness><color>#d0d0c8</color><texture>../textures/concrete_wall_1.png</texture><texture_size_x>16</texture_size_x><texture_size_y>8</texture_size_y><normal_map>../textures/concrete_wall_1_normal.png</normal_map><cull_face>NONE</cull_face><window position="0.1667" width="6.0000" z_min="7.0000" z_max="8.6000"/><window position="0.3333" width="6.0000" z_min="7.0000" z_max="8.6000"/><window position="0.5000" width="6.0000" z_min="7.0000" z_max="8.6000"/><window position="0.6667" width="6.0000" z_min="7.0000" z_max="8.6000"/><window position="0.8333" width="6.0000" z_min="7.0000" z_max="8.6000"/><semantic_class>102</semantic_class></element>
@@ -3094,5 +3105,110 @@
 <block class="c0142"><init_pose3d>-44.5 -28 0 0 0 0</init_pose3d><semantic_class>52</semantic_class><instance_id>2184</instance_id></block>
 <block class="c0143"><init_pose3d>-32.969 -16.928 0 17.19 0 0</init_pose3d><semantic_class>20</semantic_class><instance_id>2185</instance_id></block>
 <block class="c0144"><init_pose3d>-30.9 -16.321 0 17.19 0 0</init_pose3d><semantic_class>20</semantic_class><instance_id>2185</instance_id></block>
+<block:class name="lamp00"><static>true</static><skip_elevation_adjust/><intangible>true</intangible><visual><model_uri>../textures/lamp.obj</model_uri><model_scale>0.8 0.8 1</model_scale><model_color>#f4f6ff</model_color><model_emissive>#f4f6ff</model_emissive><cast_shadows>false</cast_shadows></visual></block:class>
+<block class="lamp00"><init_pose3d>-36 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-36 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-30 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-24 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-18 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-12 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>-6 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>0 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>6 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>12 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>18 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>24 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>30 21.6 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 -19 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 23 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 -7.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 -2 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 3.9 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 9.8 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 15.7 9.99 0 0 0</init_pose3d></block>
+<block class="lamp00"><init_pose3d>36 21.6 9.99 0 0 0</init_pose3d></block>
 	<include file="$env{MVSIM_LIO_RIG}" />
 </mvsim_world>

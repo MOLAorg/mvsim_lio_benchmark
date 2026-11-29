@@ -31,6 +31,7 @@ SCREENSHOTS = [
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('stair_course', __doc__, extent=(-32, 32, -27, 27))
+    w.sun, w.ambient = (240.0, 45.0), 0.35
     with w.semantic('other-ground'):
         w.hplane(-35, 35, -30, 30, 0.0, color='#9a948a')
     # Courtyard facades

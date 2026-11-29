@@ -35,6 +35,7 @@ def ground(x, y):
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('campus', __doc__, extent=(-250, 250, -200, 200))
+    w.sun, w.ambient = (235.0, 35.0), 0.35
     w.set_terrain(Terrain(ground, -250, 250, -200, 200, 1.0, color='#86a866'))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
 

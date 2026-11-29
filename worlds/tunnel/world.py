@@ -44,10 +44,24 @@ def at(s, lateral):
     return x - math.sin(th) * lateral, y + math.cos(th) * lateral, th
 
 
+LAMP_STEP = 30.0  # lights along the tunnel axis [m]
+
+
+def lamps(w):
+    """Lights on the tunnel axis every LAMP_STEP m, each reaching as far
+    (the seven in use span about 200 m: switches happen ~100 m ahead, where
+    the tunnel is small in the image). No shadows: one tube. The wall lamp
+    fixtures glow; they are not lights."""
+    for s in np.arange(LAMP_STEP / 2, LENGTH, LAMP_STEP):
+        x, y, _ = at(s, 0.0)
+        w.lamp(x, y, HCEIL, LAMP_STEP, 0.55, color='#ffe6c4')
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     xe, ye, the = centerline(LENGTH)
     w = World('tunnel', __doc__, extent=(-380, xe + 115, -60, ye + 115))
+    w.sun, w.ambient = (200.0, 35.0), 0.3
     with w.semantic('road'):
         w.hplane(-400, xe + 120, -80, ye + 120, 0.0, color='#505050')
     seg = 5.0
@@ -88,6 +102,7 @@ def make_world():
             lx, ly, th = at(s, side * (HW - 0.1))
             with w.instance(), w.semantic('other-object'):  # light
                 w.box(lx, ly, 4.8, 0.6, 0.2, 0.15, th, '#f0f0d0')
+            w.lamp_panel(lx, ly, 4.8, (0.6, 0.2), color='#ffe6c4', yaw=th)
     for s in np.arange(50.0, LENGTH, 100.0):
         sx, sy, th = at(s, HW - 0.08)
         with w.instance(), w.semantic('traffic-sign'):
@@ -124,6 +139,7 @@ def make_world():
     with w.semantic('other-ground'):  # roundabout island
         w.cylinder(rx, ry, 0.0, 7.0, 0.3, color='#7a9a60')
     props.tree(w, rng, rx, ry, 0.3, height=8.0, crown=3.0)
+    lamps(w)
     return w
 
 

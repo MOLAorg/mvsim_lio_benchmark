@@ -21,6 +21,7 @@ def ground(x, y):
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('orchard', __doc__, extent=(-85, 85, -75, 75))
+    w.sun, w.ambient = (310.0, 40.0), 0.35
     w.set_terrain(Terrain(ground, -90, 90, -80, 80, 1.0, color='#8aa860'))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
     for y in ROW_Y:

@@ -23,6 +23,7 @@ SCREENSHOTS = [
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('parking_lot', __doc__, extent=(-80, 80, -65, 62))
+    w.sun, w.ambient = (220.0, 35.0), 0.35
     with w.semantic('parking'):
         w.hplane(-85, 85, -70, 65, 0.0, color='#484848')
     props.building(w, rng, 0.0, 46.0, 120.0, 20.0, 8.0, pilaster=5.0, color='#c8c0b0',

@@ -221,6 +221,7 @@ def _paint(X, Y, rgb):
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('open_highway', __doc__, extent=(X0, X1, Y0, Y1))
+    w.sun, w.ambient = (230.0, 35.0), 0.35
     w.set_terrain(Terrain(ground, X0, X1, Y0, Y1, 2.0, color='#8fae6e', paint=_paint))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
     for x0, x1, kind in SECTIONS:

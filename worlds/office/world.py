@@ -47,9 +47,32 @@ def desk(w, x, y, yaw):
         w.box(x + s * 0.2, y - c * 0.2, 0.76, 0.55, 0.05, 0.35, yaw, '#101010')
 
 
+def lamps(w, n_rooms):
+    """Ceiling lamps casting shadows (the partitions would let light through).
+    Two corridor lamps and one lobby lamp reach the whole floor, so the
+    cameras always keep them on; the other four lights of a view go to the
+    single lamps of the rooms whose doors are closest (doors face each other
+    in pairs across the corridor: four rooms). Every corridor fixture glows,
+    the corridor lamps are under two of them."""
+    for x in (-19.5, -1.5):
+        w.lamp(x, 0.0, HC - 0.1, 60.0, 0.6, shadows=True)
+    for x in np.arange(X0 + 1.5, XL, 3.0):
+        w.lamp_panel(x, 0.0, HC - 0.1, (1.2, 0.3))
+    w.lamp(25.0, 0.0, HC, 60.0, 0.7, shadows=True, panel=(0.6, 0.6))
+    for x in (22.0, 28.0):
+        for y in (-10.0, 10.0):
+            w.lamp_panel(x, y, HC, (0.6, 0.6))
+    for k in range(n_rooms):
+        for side in (1, -1):
+            # In line with the door: the lamps in use are those of the doors
+            # closest to a camera in the corridor.
+            w.lamp(door_x(k), side * 8.0, HC, 10.0, 0.6, shadows=True, panel=(1.2, 0.6))
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('office', __doc__, extent=(-40, 40, -25, 25))
+    w.sun, w.ambient = (210.0, 35.0), 0.3
     with w.semantic('floor'):
         w.hplane(-45, 45, -30, 30, 0.0, color='#8c8c84')
     # Outer walls with windows every 3 m
@@ -130,6 +153,7 @@ def make_world():
         props.car(w, rng, x + 3.0, -19.5, 0.0, 0.0)
     with w.semantic('ceiling'):
         w.hplane(X0, X1, Y0, Y1, HC, color='#e8e8e0')
+    lamps(w, n_rooms)
     return w
 
 

@@ -70,6 +70,7 @@ def make_world():
     rng = np.random.default_rng(SEED)
     E = 185.0
     w = World('urban_street', __doc__, extent=(-E, E, -E, E))
+    w.sun, w.ambient = (250.0, 45.0), 0.35
     with w.semantic('road'):
         w.hplane(-E, E, -E, E, 0.0, color='#505050')
     kinds = {(0, 0): 'quad', (1, 0): 'court', (2, 0): 'quad', (0, 1): 'slabs', (1, 1): 'quad',

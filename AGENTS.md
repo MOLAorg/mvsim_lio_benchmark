@@ -153,6 +153,56 @@ roads and terrains. If MVSim ever orients wall triangles outwards, drop that
 inversion (`make_tile()`). MVSim loads one copy of a tile per plane: keep wall
 tiles small (GPU memory).
 
+## Lighting (camera rendering only)
+
+Each `world.py` sets the sun, `w.sun = (azimuth, elevation)` [deg] (azimuth
+of the sun from +x, counterclockwise), and the ambient light `w.ambient`:
+outdoors 30 to 45 deg and 0.35 (visible shadows), indoors 0.3 to 0.4.
+`w.lamp()` adds a point light 10 cm under a ceiling, whose intensity fades
+to zero at its `range` (no other attenuation: broad light), optionally with
+a glowing panel; `w.lamp_panel()` adds a panel alone (decorative fixtures).
+Panels are intangible blocks 1 cm under the ceiling with an emissive model
+(`worlds/textures/lamp.obj`) that casts no shadows: the ray tracer skips
+them, so cameras see a 1 cm thick panel that the LiDAR does not. Lights,
+panels and the sun leave the LiDAR and IMU data unchanged.
+
+MVSim renders each camera view with the sun and the 7 point/spot lights with
+the smallest distance to the camera minus `range`. A lamp that enters or
+leaves that set changes the brightness of what it lights at once (flicker,
+bad for visual odometry). Layout rules:
+- At most 7 broad lamps per building never switch: warehouse and greenhouse
+  (6), parking garage (7 for its two covered levels), apartment building and
+  stairwell (lamps only in the halls, corridors and stairs; the rooms get
+  daylight through their windows).
+- Stacked storeys: no lamps per room. The ceiling lamps of the storey below
+  are closer to a low (dog) camera than its own, so hidden lamps take the 7
+  lights and the rooms in view switch (up to the whole image).
+- A long range wins slots: give it only to lamps every view must keep
+  (office: two corridor lamps and the lobby lamp, 60 m). The office rooms
+  have one lamp each, in line with their door: the other 4 lights go to the
+  4 rooms whose doors are closest (doors face each other across the
+  corridor in pairs).
+- Lamps cast shadows where walls or slabs separate them from other spaces
+  (rooms, storeys, garage levels): otherwise light goes through geometry.
+  Cost: about 1.5 ms per 752 x 480 frame on a Quadro P620 (cube maps are
+  cached while the set of lamps is stable). No shadows in single open
+  spaces (warehouse, greenhouse, tunnel).
+- Long views (tunnel): a lamp every 30 m with a 30 m range: the 7 in use
+  span ~200 m and switches happen ~100 m ahead, where the tunnel is small.
+`tools/light_flicker.py <world> <traj> --plan` counts switches along a
+trajectory; without `--plan` it renders a stretch and measures the jump of
+every switch (the same pose rendered with the previous frame's lamps) and
+the light missing from the lamps that are off. Blocks always cast shadows
+(`cast_shadows` only applies to `<visual>` models), so the greenhouse roof
+(ramps) keeps the sun out: its ambient light stands for the daylight.
+
+Cylinders and spheres are drawn with `vertex_count` from their radius
+(`world.sides()`: chord deviation r (1 - cos(pi/N)) at most 2 mm, 16 to 128
+sides). The ray tracer uses the exact shapes and ignores it. GPU cost: the
+forest has 57k spheres, 103 M triangles (14 M with the former 12 sides); a
+752 x 480 camera frame there takes about 1.7 s on a Quadro P620 (0.7 s
+before; 1.1 s with a 4 mm tolerance for spheres).
+
 ## Carriers and stairs
 
 `traj.PLATFORMS` defines the carriers (`car`, `ugv`, `legged`, `handheld`,

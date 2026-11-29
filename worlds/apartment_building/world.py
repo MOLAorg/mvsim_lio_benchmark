@@ -75,9 +75,22 @@ def slab(w, z, label='floor'):
                   drivable=True, plot=False)
 
 
+def lamps(w):
+    """Lamps in the stair core only: the hall and over the stair of every
+    storey, casting shadows (slabs and walls separate them). Six lamps, so
+    all of them are always on. The empty apartments get daylight through
+    their windows: per-room lamps were tried, but the lamps of the storey
+    below are closer to a low camera than its own ceiling lamps and took
+    the seven lights of its view, so the rooms in view switched on and off."""
+    for z in FLOORS:
+        w.lamp(0.0, -2.0, z + H, 8.0, 0.6, shadows=True, panel=(0.6, 0.6))
+        w.lamp(FX, 3.0, z + H - 0.15, 6.0, 0.55, shadows=True)  # over the stair
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('apartment_building', __doc__, extent=(-22, 22, -18, 16))
+    w.sun, w.ambient = (250.0, 35.0), 0.35
     with w.semantic('floor'):
         w.hplane(-30, 30, -25, 25, 0.0, color='#7a7a72')
     for k, z in enumerate(FLOORS):
@@ -122,6 +135,7 @@ def make_world():
         props.lamp_post(w, x + 3.0, -10.2, 0.0, -math.pi / 2, height=6.0, arm=1.0)
     for x in (-12.0, 8.0, 14.0):
         props.car(w, rng, x, -13.0, 0.0, 0.0)
+    lamps(w)
     return w
 
 

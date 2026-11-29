@@ -21,6 +21,7 @@ def ground(x, y):
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('open_field', __doc__, extent=(-200, 200, -200, 200))
+    w.sun, w.ambient = (300.0, 35.0), 0.35
     w.set_terrain(Terrain(ground, -200, 200, -200, 200, 1.0, color='#93b070'))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
     # Sparse poles (utility / survey poles)

@@ -28,6 +28,7 @@ def ground(x, y):
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('rough_terrain', __doc__, extent=(-130, 130, -130, 130))
+    w.sun, w.ambient = (300.0, 30.0), 0.35
     w.set_terrain(Terrain(ground, -130, 130, -130, 130, 0.5, color='#a09070'))
     g = lambda x, y: float(ground(x, y))  # noqa: E731
     pa, pb = PATH_A + PATH_A[:1], PATH_B

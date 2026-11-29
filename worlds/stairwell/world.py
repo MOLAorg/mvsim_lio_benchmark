@@ -44,9 +44,26 @@ def slab(w, z, hole, label='floor'):
                       drivable=True, plot=False)
 
 
+def lamps(w):
+    """Lamps in the corridor and the stair hall of every storey and at the top
+    of the stair shaft, casting shadows (slabs and walls separate them).
+    Seven lamps, so all of them are always on; the rooms get daylight
+    through their windows and the corridor light through their doors (see
+    apartment_building: per-room lamps on stacked storeys switch in view).
+    The other corridor fixtures glow; they are not lights."""
+    for k, z in enumerate(FLOORS):
+        ceiling = (FLOORS[k + 1] if k + 1 < len(FLOORS) else HROOF) - SLAB
+        w.lamp(-4.0, 0.0, ceiling, 16.0, 0.6, shadows=True, panel=(1.2, 0.3))
+        for x in (-12.5, -8.25, 0.25, 4.5):
+            w.lamp_panel(x, 0.0, ceiling, (1.2, 0.3))
+        w.lamp(8.5, 0.0, ceiling, 8.0, 0.55, shadows=True, panel=(0.6, 0.6))
+    w.lamp(12.0, 0.0, HROOF - SLAB, 12.0, 0.5, shadows=True, panel=(0.6, 0.6))
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     w = World('stairwell', __doc__, extent=(-25, 25, -16, 16))
+    w.sun, w.ambient = (220.0, 35.0), 0.35
     with w.semantic('floor'):
         w.hplane(-30, 30, -20, 20, 0.0, color='#707068')
     hole = (FL0, SX1, -SY, SY)
@@ -106,6 +123,7 @@ def make_world():
                 w.box((FL0 + FL1) / 2, 0.0, z, FL1 - FL0, 2 * FW0, 2 * NSTEP * RISER - SLAB,
                       0.0, '#c8c4bc')  # stair core wall between the flights
     slab(w, HROOF, None, 'ceiling')
+    lamps(w)
     return w
 
 
