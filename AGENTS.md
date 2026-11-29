@@ -198,10 +198,9 @@ the light missing from the lamps that are off. Blocks always cast shadows
 
 Cylinders and spheres are drawn with `vertex_count` from their radius
 (`world.sides()`: chord deviation r (1 - cos(pi/N)) at most 2 mm, 16 to 128
-sides). The ray tracer uses the exact shapes and ignores it. GPU cost: the
-forest has 57k spheres, 103 M triangles (14 M with the former 12 sides); a
-752 x 480 camera frame there takes about 1.7 s on a Quadro P620 (0.7 s
-before; 1.1 s with a 4 mm tolerance for spheres).
+sides). The ray tracer uses the exact shapes and ignores it. Spheres use
+4 mm (`SPHERE_TOL`, GPU cost): at 2 mm the forest's 57k spheres were 103 M
+triangles and a 752 x 480 camera frame took 1.7 s on a Quadro P620.
 
 ## Carriers and stairs
 

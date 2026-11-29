@@ -200,8 +200,9 @@ greenhouse) have ceiling lamps, some with glowing panels on the ceiling.
 MVSim renders each view with the sun and the 7 lamps closest to its camera,
 so the layouts keep lamps from switching on and off in view (see
 [AGENTS.md](AGENTS.md); `tools/light_flicker.py` measures it). Round blocks
-are drawn with enough sides to stay within 2 mm of the exact cylinders and
-spheres that the LiDAR sees. None of this changes the LiDAR and IMU data.
+are drawn with enough sides to stay within 2 mm (cylinders) or 4 mm (spheres)
+of the exact shapes that the LiDAR sees. None of this changes the LiDAR and
+IMU data.
 
 <!-- BEGIN gallery -->
 ### apartment_building

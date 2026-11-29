@@ -18,8 +18,8 @@ Lighting (rendering only): the sun direction and the ambient light of each
 world (World.sun, World.ambient) and its lamps (World.lamp()): point
 lights under the ceiling, optionally with a glowing panel on the ceiling,
 an intangible block that the ray tracer skips. Cylinders and spheres are drawn
-as polygons with enough sides to stay within CHORD_TOL of the exact shape
-that the ray tracer uses.
+as polygons with enough sides to stay within CHORD_TOL (spheres: SPHERE_TOL)
+of the exact shape that the ray tracer uses.
 """
 import math
 from contextlib import contextmanager
@@ -42,14 +42,16 @@ def _d(v):
 
 
 # Visual tessellation of cylinders and spheres: sides of the polygon drawn
-# for a circle of radius r, so that its chords deviate at most CHORD_TOL m
-# from the circle, r (1 - cos(pi / N)), within SIDES.
+# for a circle of radius r, so that its chords deviate at most `tol` m from
+# the circle, r (1 - cos(pi / N)), within SIDES. Spheres get a coarser
+# tolerance: worlds have tens of thousands of them (GPU cost).
 CHORD_TOL = 0.002
+SPHERE_TOL = 0.004
 SIDES = (16, 128)
 
 
-def sides(radius):
-    n = math.ceil(math.pi / math.acos(1.0 - CHORD_TOL / radius) - 1e-9)
+def sides(radius, tol=CHORD_TOL):
+    n = math.ceil(math.pi / math.acos(1.0 - tol / radius) - 1e-9)
     return min(max(n, SIDES[0]), SIDES[1])
 
 
@@ -218,7 +220,8 @@ class World:
 
     def sphere(self, x, y, z, radius, color='#40a040'):
         radius = _d(radius)
-        geom = f'<geometry type="sphere" radius="{radius}" vertex_count="{sides(radius)}" />'
+        n = sides(radius, SPHERE_TOL)
+        geom = f'<geometry type="sphere" radius="{radius}" vertex_count="{n}" />'
         self._block(geom, (x, y, z, 0.0, 0.0, 0.0), color, z - radius)
         self.footprints.append(Footprint('circle', (x, y, radius), z - radius, z + radius, color))
 
