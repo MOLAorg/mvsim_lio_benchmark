@@ -10,6 +10,9 @@ terrain under them) and loading thousands of them stays cheap.
 Semantic labels: primitives added inside `with w.semantic('car'):` get that
 class of labels.CLASSES, and those added inside `with w.instance():` share a
 new instance id (e.g. the trunk and foliage of one tree).
+
+Textures (rendering only): `to_xml(textures=...)` gives each plane the tile
+of its semantic class, and Terrain.texture() paints the ground (textures.py).
 """
 import math
 from contextlib import contextmanager
@@ -54,6 +57,7 @@ class World:
     hidden: list = field(default_factory=list)  # not drawn in top views (roofs, slabs)
     block_zmin: list = field(default_factory=list)  # lowest z of each block (cutaways)
     element_zmin: list = field(default_factory=list)
+    element_label: list = field(default_factory=list)  # semantic class of each element
     terrain: object = None
     n_prims: int = 0
     label: int = 0  # semantic class of the primitives being added
@@ -185,6 +189,7 @@ class World:
             f'</x_max><y_min>{ymin:.4f}</y_min><y_max>{ymax:.4f}</y_max><z>{z:.4f}</z>'
             f'<color>{color}</color><cull_face>NONE</cull_face>{self._tags()}</element>\n')
         self.element_zmin.append(z)
+        self.element_label.append(self.label)
         self.n_prims += 1
         if plot:
             self.footprints.append(Footprint(
@@ -203,6 +208,7 @@ class World:
             f'<thickness>{thickness:.4f}</thickness><color>{color}</color>'
             f'<cull_face>NONE</cull_face>{ops}{self._tags()}</element>\n')
         self.element_zmin.append(z0)
+        self.element_label.append(self.label)
         self.n_prims += 1 + 2 * len(openings)
         length = math.hypot(x1 - x0, y1 - y0)
         if length <= 0:
@@ -234,13 +240,16 @@ class World:
         """The world's elevation map: natural ground unless a semantic()
         context says otherwise."""
         self.terrain = terrain
-        terrain.tags = f'<semantic_class>{self.label or labels.CLASSES["terrain"]}</semantic_class>'
+        terrain.label = self.label or labels.CLASSES['terrain']
+        terrain.tags = f'<semantic_class>{terrain.label}</semantic_class>'
         self.n_prims += 1
 
     # ------------------------------------------------------------------
-    def to_xml(self, header_comment='', cut_z=None):
+    def to_xml(self, header_comment='', cut_z=None, textures=None):
         """World XML. cut_z: drop everything whose lowest point is above it
-        (cutaway renders of indoor worlds; never used for datasets)."""
+        (cutaway renders of indoor worlds; never used for datasets).
+        textures: a textures.Textures to texture the planes and the terrain
+        (None: plain colors, and the terrain only if it has paint)."""
         keep = (lambda zmin: True) if cut_z is None else (lambda zmin: zmin < cut_z)
         out = ['<mvsim_world version="1.0">\n']
         out.append('\t<!--\n')
@@ -253,8 +262,11 @@ class World:
         out.append('\t<gui><ortho>false</ortho><show_forces>false</show_forces></gui>\n')
         out.append('\t<lights><enable_shadows>true</enable_shadows></lights>\n')
         if self.terrain is not None:
-            out.append(self.terrain.to_xml())
-        out.extend(e for e, zm in zip(self.elements, self.element_zmin) if keep(zm))
+            ground = textures is not None and textures.ground(self.terrain.label) is not None
+            out.append(self.terrain.to_xml(textured=ground))
+        for e, zm, lab in zip(self.elements, self.element_zmin, self.element_label):
+            if keep(zm):
+                out.append(textures.element(e, lab) if textures is not None else e)
         for geom, cls in self.classes.items():
             out.append(f'<block:class name="{cls}"><static>true</static><skip_elevation_adjust/>'
                        f'{geom}</block:class>\n')
@@ -312,29 +324,41 @@ class Terrain:
         ys = ymin + resolution * np.arange(self.ny)
         X, Y = np.meshgrid(xs, ys, indexing='ij')
         self.Z = np.asarray(f(X, Y), dtype=float)
-        self.tags = ''  # semantic label tags, set by World.set_terrain()
+        self.label = 0  # semantic class, set by World.set_terrain()
+        self.tags = ''
 
     def height(self, x, y):
         return self.f(np.asarray(x, dtype=float), np.asarray(y, dtype=float))
 
-    def texture(self):
-        """The painted ground as an RGB image (rows along X, columns along
-        Y, the layout MVSim maps onto the mesh), or None without paint."""
-        if self.paint is None:
+    def texture(self, ground=None, ground_res=None):
+        """The ground texture as an RGB image (rows along X, columns along
+        Y, the layout MVSim maps onto the mesh), or None if there is nothing
+        to paint. ground: optional ground(X, Y, rgb, res) that paints the
+        bare ground (textures.py) under `paint`, with pixels of ground_res m
+        (paint_res if the terrain has paint)."""
+        if self.paint is None and ground is None:
             return None
-        rx, ry = self.paint_res
+        rx, ry = self.paint_res if self.paint is not None else (ground_res, ground_res)
         nx = int(round((self.xmax - self.xmin) / rx))
         ny = int(round((self.ymax - self.ymin) / ry))
-        X, Y = np.meshgrid(self.xmin + rx * (np.arange(nx) + 0.5), self.ymin + ry * (np.arange(ny) + 0.5),
-                           indexing='ij')
+        xs = self.xmin + rx * (np.arange(nx) + 0.5)
+        ys = self.ymin + ry * (np.arange(ny) + 0.5)
         rgb = np.empty((nx, ny, 3), dtype=np.uint8)
         rgb[:] = [int(self.color[i:i + 2], 16) for i in (1, 3, 5)]
-        self.paint(X, Y, rgb)
+        for i in range(0, nx, 256):  # in blocks of rows: bounded memory
+            X, Y = np.meshgrid(xs[i:i + 256], ys, indexing='ij')
+            block = rgb[i:i + 256]
+            if ground is not None:
+                ground(X, Y, block, max(rx, ry))
+            if self.paint is not None:
+                self.paint(X, Y, block)
         return rgb
 
-    def to_xml(self):
+    def to_xml(self, textured=False):
+        """textured: the ground texture has a bare-ground layer (see texture())."""
         rows = ';\n'.join(' '.join(f'{v:.3f}' for v in row) for row in self.Z)
-        tex = f'\n\t\t<texture_image>{TEXTURE_FILE}</texture_image>' if self.paint is not None else ''
+        has_tex = self.paint is not None or textured
+        tex = f'\n\t\t<texture_image>{TEXTURE_FILE}</texture_image>' if has_tex else ''
         return (f'\t<element class="elevation_map">\n\t\t<resolution>{self.res}</resolution>\n'
                 f'\t\t<corner_min_x>{self.xmin}</corner_min_x>\n'
                 f'\t\t<corner_min_y>{self.ymin}</corner_min_y>\n'

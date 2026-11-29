@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Builds every world: worlds/<name>/world.xml, trajectories/<traj>.tum (20 Hz
-knots, the canonical trajectory definition), trajectories/stats.json and the
-top-view plot trajectories.png. Also checks that no trajectory runs through
-an obstacle.
+"""Builds every world: worlds/<name>/world.xml (with textures, see
+mvsim_lio/textures.py), terrain.png (the ground texture of worlds with an
+elevation map), trajectories/<traj>.tum (20 Hz knots, the canonical
+trajectory definition), trajectories/stats.json and the top-view plot
+trajectories.png. Also checks that no trajectory runs through an obstacle,
+and that the shared textures it references exist (tools/make_textures.py).
 
 Usage: tools/build_worlds.py [world_name ...]
 """
@@ -17,6 +19,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
+from mvsim_lio import textures  # noqa: E402
 from mvsim_lio import traj as T  # noqa: E402
 from mvsim_lio.plot import plot_world  # noqa: E402
 from mvsim_lio.world import TEXTURE_FILE  # noqa: E402
@@ -93,11 +96,19 @@ def build(name):
     mod = load_world_module(name)
     world = mod.make_world()
     wdir = ROOT / 'worlds' / name
-    (wdir / 'world.xml').write_text(world.to_xml())
-    tex = world.terrain.texture() if world.terrain is not None else None
+    tx = textures.Textures(world.name)
+    (wdir / 'world.xml').write_text(world.to_xml(textures=tx))
+    ter = world.terrain
+    tex = None
+    if ter is not None:
+        res = textures.ground_res(ter.xmax - ter.xmin, ter.ymax - ter.ymin)
+        tex = ter.texture(tx.ground(ter.label), res)
     if tex is not None:
         # Few colors: a palette PNG is small.
-        Image.fromarray(tex).quantize(colors=16, dither=Image.Dither.NONE).save(wdir / TEXTURE_FILE, optimize=True)
+        Image.fromarray(tex).quantize(colors=32, dither=Image.Dither.NONE).save(wdir / TEXTURE_FILE, optimize=True)
+    missing = sorted(f for f in tx.used if not (ROOT / textures.TILE_DIR / f).exists())
+    if missing:
+        print(f'  MISSING TEXTURES (run tools/make_textures.py): {", ".join(missing)}')
     tdir = wdir / 'trajectories'
     tdir.mkdir(exist_ok=True)
     trajs = mod.trajectories(world)

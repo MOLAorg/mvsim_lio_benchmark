@@ -15,7 +15,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    Every primitive gets a semantic class (`labels.py`) from a
    `with w.semantic(...)` context (props tag themselves, one instance per
    call); `build_worlds.py` prints UNLABELED if any primitive has none.
-2. `tools/build_worlds.py` writes `world.xml`, `trajectories/<t>.tum` (20 Hz
+2. `tools/build_worlds.py` writes `world.xml` (with textures, see below),
+   `terrain.png` (worlds with an elevation map), `trajectories/<t>.tum` (20 Hz
    knots, the canonical trajectory), `stats.json` and `trajectories.png`, and
    runs a clearance check (prints COLLISION). Output is deterministic: check
    with md5sum after edits.
@@ -117,10 +118,26 @@ own carrier (`car_highway`, 30 m/s limit) in its `world.py`. The car rigs
 `hdl64` and `os1_64_car` have the LiDAR at its height above the road on the
 `car` carrier (`base_link` is 1.15 m above the ground): no hosted variant
 uses them.
-A `Terrain` with a `paint` function gets a ground texture (`terrain.png`,
-written by `build_worlds.py`; `paint_road()` draws asphalt and lane lines):
-MVSim shows it in screenshots, the ray tracer ignores it (rawlogs are
-byte-identical with and without it).
+A `Terrain` with a `paint` function paints over its ground texture
+(`terrain.png`, see Textures; `paint_road()` draws asphalt and lane lines).
+
+## Textures (camera rendering only)
+
+`tools/mvsim_lio/textures.py` maps each primitive's semantic class to a
+texture family (`CLASS_TEXTURES`, per-world overrides in `THEMES`), so worlds
+are never textured by hand. Planes get `<texture>` tags pointing to shared
+tiles in `worlds/textures/` (relative to `world.xml`; a hash of the world
+name and the element picks the variant). `tools/make_textures.py` writes the
+tiles (procedural, fixed seeds, byte-deterministic with the same NumPy,
+Pillow and zlib); they are committed: regenerate them only to change them,
+then rebuild the worlds. Elevation maps get `terrain.png`, the bare ground
+painted per world in world coordinates (no repetition; pixel size from
+`ground_res()`, at most 4096 px per side), with the Terrain's `paint` on top.
+Blocks cannot be textured in MVSim yet: their classes are already mapped.
+The ray tracer ignores textures (rawlogs are byte-identical with and without
+them). Wall tiles are stored upside down (MVSim maps the first image row to
+the wall base). MVSim loads one copy of a tile per plane: keep wall tiles
+small (GPU memory).
 
 ## Carriers and stairs
 

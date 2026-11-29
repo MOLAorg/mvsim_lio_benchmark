@@ -11,7 +11,7 @@
 	<simul_timestep>0.01</simul_timestep>
 	<gui><ortho>false</ortho><show_forces>false</show_forces></gui>
 	<lights><enable_shadows>true</enable_shadows></lights>
-	<element class="horizontal_plane"><x_min>-185.0000</x_min><x_max>185.0000</x_max><y_min>-185.0000</y_min><y_max>185.0000</y_max><z>0.0000</z><color>#505050</color><cull_face>NONE</cull_face><semantic_class>40</semantic_class></element>
+	<element class="horizontal_plane"><x_min>-185.0000</x_min><x_max>185.0000</x_max><y_min>-185.0000</y_min><y_max>185.0000</y_max><z>0.0000</z><color>#505050</color><texture>../textures/asphalt_0.png</texture><texture_size_x>32</texture_size_x><texture_size_y>32</texture_size_y><cull_face>NONE</cull_face><semantic_class>40</semantic_class></element>
 <block:class name="c0000"><static>true</static><skip_elevation_adjust/><color>#a8a8a0</color><geometry type="box" lx="84.0" ly="84.0" lz="0.15" /></block:class>
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#a8b0b8</color><geometry type="box" lx="33.8" ly="33.8" lz="16.23" /></block:class>
 <block:class name="c0002"><static>true</static><skip_elevation_adjust/><color>#8a8478</color><geometry type="box" lx="34.1" ly="34.1" lz="1.0" /></block:class>

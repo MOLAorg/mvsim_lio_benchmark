@@ -23,15 +23,18 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 from build_worlds import load_world_module  # noqa: E402
 from mvsim_lio.plot import save_small_png  # noqa: E402
+from mvsim_lio.textures import TILE_DIR, Textures  # noqa: E402
 
 
 def render(world_xml, view, out_png, width=1280, height=800, world=None):
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         if view.get('cut_z') is not None:
-            # Cutaway: same world without roofs/ceilings above cut_z
+            # Cutaway: same world without roofs/ceilings above cut_z (in a
+            # temporary directory: absolute paths to the shared textures)
             world_xml = td / 'cutaway.world.xml'
-            world_xml.write_text(world.to_xml(cut_z=view['cut_z']))
+            tx = Textures(world.name, prefix=str(ROOT / TILE_DIR))
+            world_xml.write_text(world.to_xml(cut_z=view['cut_z'], textures=tx))
         px, py, pz = view['point_to']
         rig = td / 'shot.xml'
         rig.write_text(f'''<video_recording enabled="true">

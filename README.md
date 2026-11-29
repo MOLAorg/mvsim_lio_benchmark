@@ -183,6 +183,15 @@ worlds are shown as cutaways without their roofs or ceilings, which the
 datasets do have. The plots show the top view of every primitive and the
 trajectories (circle: start), and the height of `base_link` over time.
 
+For camera simulation, floors, walls, ceilings, roads and terrains carry
+procedural textures chosen from their semantic class
+([`tools/mvsim_lio/textures.py`](tools/mvsim_lio/textures.py); shared tiles in
+`worlds/textures/`, written by `tools/make_textures.py`, and a ground texture
+`terrain.png` per terrain world). Blocks (buildings, furniture, vehicles,
+vegetation...) keep plain colors: MVSim cannot texture them yet. Textures
+only affect rendering: the LiDAR and IMU data are the same with and without
+them.
+
 <!-- BEGIN gallery -->
 ### apartment_building
 
@@ -585,7 +594,8 @@ sequence against the trajectory.
 # MVSim built with colcon, e.g. in ~/ros2_ws: colcon build --packages-select mvsim
 export MVSIM_LIO_MVSIM_INSTALL=/path/to/mvsim/install   # if not in ~/ros2_ws/install
 source tools/env.sh
-tools/build_worlds.py              # worlds/*/world.xml, trajectories, plots
+tools/make_textures.py             # worlds/textures/*.png (committed; only to change them)
+tools/build_worlds.py              # worlds/*/world.xml, terrain.png, trajectories, plots
 tools/generate.py --jobs 5 --cores-per-job 8   # all sequences and the nine variants
 tools/screenshot.py                # worlds/*/screenshot*.png
 tools/make_banner.py --maps <dir>  # docs/banner.{gif,mp4} (maps from tools/map_export)

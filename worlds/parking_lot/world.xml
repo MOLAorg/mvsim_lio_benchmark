@@ -10,7 +10,7 @@
 	<simul_timestep>0.01</simul_timestep>
 	<gui><ortho>false</ortho><show_forces>false</show_forces></gui>
 	<lights><enable_shadows>true</enable_shadows></lights>
-	<element class="horizontal_plane"><x_min>-85.0000</x_min><x_max>85.0000</x_max><y_min>-70.0000</y_min><y_max>65.0000</y_max><z>0.0000</z><color>#484848</color><cull_face>NONE</cull_face><semantic_class>44</semantic_class></element>
+	<element class="horizontal_plane"><x_min>-85.0000</x_min><x_max>85.0000</x_max><y_min>-70.0000</y_min><y_max>65.0000</y_max><z>0.0000</z><color>#484848</color><texture>../textures/parking_0.png</texture><texture_size_x>32</texture_size_x><texture_size_y>32</texture_size_y><cull_face>NONE</cull_face><semantic_class>44</semantic_class></element>
 <block:class name="c0000"><static>true</static><skip_elevation_adjust/><color>#c8c0b0</color><geometry type="box" lx="120.0" ly="20.0" lz="8.3" /></block:class>
 <block:class name="c0001"><static>true</static><skip_elevation_adjust/><color>#8a8478</color><geometry type="box" lx="120.3" ly="20.3" lz="1.0" /></block:class>
 <block:class name="c0002"><static>true</static><skip_elevation_adjust/><color>#8a8478</color><geometry type="box" lx="120.2" ly="20.2" lz="0.9" /></block:class>
