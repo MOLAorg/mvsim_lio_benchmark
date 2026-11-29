@@ -74,8 +74,10 @@ REAL_ERROR_RANGES = {
 
 
 # Rigs that share the error model draws of another rig: the density
-# comparison arm (OS1-64 vs OS1-32) differs only in the ring count.
-ERROR_MODEL_RIG = {'os1_64': 'os1_32'}
+# comparison arm (OS1-64 vs OS1-32) differs only in the ring count, and the
+# camera rig (os1_32_cam) has the LiDAR and IMU of os1_32, so its LiDAR and
+# IMU data equal those of the os1_32 variant with the same noise and shutter.
+ERROR_MODEL_RIG = {'os1_64': 'os1_32', 'os1_32_cam': 'os1_32'}
 
 
 def real_error_env(world, traj, rig):

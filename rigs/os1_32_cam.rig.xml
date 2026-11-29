@@ -1,0 +1,189 @@
+<!--
+  mvsim_lio_benchmark sensor rig "os1_32_cam": the "os1_32" rig (same LiDAR and
+  IMU, same parameters and noise streams: their data equal those of os1_32)
+  plus cameras and GNSS receivers.
+  Pinned sensor parameters: this file does not include MVSim's
+  definitions/*.xml, so upstream changes there do not alter the benchmark.
+
+  Frames (base_link: the pose given by the trajectory and the *.gt.tum files):
+    lidar1     (0, 0, 0.75) m, identity rotation
+    imu1       (0.05, -0.03, 0.45) m, identity rotation
+    cam0       (0.10, 0.055, 0.62) m, left camera of the stereo pair
+    cam1       (0.10, -0.055, 0.62) m, right camera (baseline 0.11 m)
+    cam2       (0.10, 0, 0.69) m, fisheye
+    gnss_rtk   (-0.10, -0.10, 0.90) m, antenna phase center
+    gnss_spp   (-0.10, 0.10, 0.90) m, antenna phase center
+  The cameras look forward (+x of base_link); their optical frames have +Z
+  forward, +X right and +Y down. Exact intrinsics and extrinsics are written
+  by mvsim-dataset-gen to <output>.gt.yaml.
+  Cameras: 20 Hz, global shutter, 8-bit gray (Rec. 709 luminance), 5 ms
+  exposure (motion blur), vignetting, sRGB response, pixel noise std 2 levels.
+  The stereo pair has radial-tangential distortion; the fisheye, a
+  Kannala-Brandt model with its 190 deg image circle inscribed in the image.
+  GNSS: quality and outages from the visible sky above the antenna
+  (sky_visibility levels; no fix indoors or in tunnels), white plus
+  time-correlated (Gauss-Markov) error. Needs a <georeference> in the world.
+  mvsim-dataset-gen never steps physics: the dynamics block below is only
+  required by the XML schema.
+-->
+<vehicle:class name="lio_rig">
+	<dynamics class="differential">
+		<l_wheel pos="0.0  0.3" mass="4.0" width="0.10" diameter="0.30" />
+		<r_wheel pos="0.0 -0.3" mass="4.0" width="0.10" diameter="0.30" />
+		<chassis mass="15.0" zmin="0.05" zmax="0.30"> </chassis>
+		<controller class="twist_ideal"> </controller>
+	</dynamics>
+	<friction class="default"> <mu>0.8</mu> </friction>
+</vehicle:class>
+
+<vehicle name="r1" class="lio_rig">
+	<init_pose>0 0 0</init_pose>
+	<sensor class="lidar3d" name="lidar1">
+		<!-- Ouster OS1-32 style: 32 rings over 45 deg, 1024 columns, 10 Hz, 0.5-60 m -->
+		<pose_3d>0.0 0.0 0.75 0.0 0.0 0.0</pose_3d>
+		<vert_nrays>32</vert_nrays>
+		<vert_fov_degrees>45.0</vert_fov_degrees>
+		<horz_nrays>1024</horz_nrays>
+		<sensor_period>0.1</sensor_period>
+		<min_range>0.5</min_range>
+		<max_range>60.0</max_range>
+		<!-- Range noise std [m]; zeroed by the "clean" variants. -->
+		<range_std_noise>${MVSIM_LIDAR_RANGE_STD|0.02}</range_std_noise>
+		<!-- Realistic error model (mvsim-dataset-gen only), set by the "real"
+		     noise level of tools/generate.py; zero for "noisy" and "clean". -->
+		<range_std_noise_per_meter>${MVSIM_LIDAR_RANGE_STD_PER_M|0}</range_std_noise_per_meter>
+		<beam_divergence_deg>${MVSIM_LIDAR_BEAM_DIVERGENCE_DEG|0}</beam_divergence_deg>
+		<max_incidence_deg>${MVSIM_LIDAR_MAX_INCIDENCE_DEG|0}</max_incidence_deg>
+		<mixed_pixel_probability>${MVSIM_LIDAR_MIXED_PIXEL_P|0}</mixed_pixel_probability>
+		<echo_separation>${MVSIM_LIDAR_ECHO_SEPARATION|0}</echo_separation>
+		<detection_range>${MVSIM_LIDAR_DETECTION_RANGE|0}</detection_range>
+		<beam_elevation_std_deg>${MVSIM_LIDAR_BEAM_ELEVATION_STD_DEG|0}</beam_elevation_std_deg>
+		<beam_azimuth_std_deg>${MVSIM_LIDAR_BEAM_AZIMUTH_STD_DEG|0}</beam_azimuth_std_deg>
+		<beam_range_bias_std>${MVSIM_LIDAR_BEAM_RANGE_BIAS_STD|0}</beam_range_bias_std>
+		<calibration_seed>${MVSIM_LIDAR_CALIB_SEED|0}</calibration_seed>
+		<generate_intensity>false</generate_intensity>
+		<horz_resolution_factor>1.0</horz_resolution_factor>
+		<vert_resolution_factor>1.0</vert_resolution_factor>
+	</sensor>
+	<sensor class="imu" name="imu1">
+		<pose_3d>0.05 -0.03 0.45 0.0 0.0 0.0</pose_3d>
+		<sensor_period>0.005</sensor_period>
+		<!-- Per-sample white noise std (200 Hz), and bias random walk std
+		     [rad/s/sqrt(s), m/s^2/sqrt(s)]. Zeroed by the "clean" variants
+		     (noiseless option of mvsim-dataset-gen). -->
+		<angular_velocity_white_noise_std_noise>3.7e-3</angular_velocity_white_noise_std_noise>
+		<linear_acceleration_white_noise_std_noise>3.2e-2</linear_acceleration_white_noise_std_noise>
+		<angular_velocity_random_walk_std_noise>2.0e-5</angular_velocity_random_walk_std_noise>
+		<linear_acceleration_random_walk_std_noise>1.0e-3</linear_acceleration_random_walk_std_noise>
+		<measure_orientation>false</measure_orientation>
+	</sensor>
+	<sensor class="camera" name="cam0">
+		<!-- 752x480 mono8 global shutter, 20 Hz; optical frame +Z forward, +X right, +Y down -->
+		<pose_3d>0.10 0.055 0.62 -90.0 0.0 -90.0</pose_3d>
+		<sensor_period>0.05</sensor_period>
+		<ncols>752</ncols>
+		<nrows>480</nrows>
+		<fx>458.7</fx>
+		<fy>457.3</fy>
+		<cx>367.2</cx>
+		<cy>248.4</cy>
+		<clip_min>0.05</clip_min>
+		<clip_max>400</clip_max>
+		<distortion_model>plumb_bob</distortion_model>
+		<k1>-0.283</k1> <k2>0.074</k2> <p1>0.0002</p1> <p2>2e-05</p2> <k3>0</k3>
+		<grayscale>true</grayscale>
+		<exposure_time>0.005</exposure_time>
+		<exposure_max_samples>8</exposure_max_samples>
+		<vignetting_v1>-0.15</vignetting_v1>
+		<vignetting_v2>0.0</vignetting_v2>
+		<vignetting_v3>0.0</vignetting_v3>
+		<image_noise_std>2.0</image_noise_std>
+		<preview_win_visible>false</preview_win_visible>
+	</sensor>
+	<sensor class="camera" name="cam1">
+		<!-- 752x480 mono8 global shutter, 20 Hz; optical frame +Z forward, +X right, +Y down -->
+		<pose_3d>0.10 -0.055 0.62 -90.0 0.0 -90.0</pose_3d>
+		<sensor_period>0.05</sensor_period>
+		<ncols>752</ncols>
+		<nrows>480</nrows>
+		<fx>457.6</fx>
+		<fy>456.1</fy>
+		<cx>379.9</cx>
+		<cy>255.2</cy>
+		<clip_min>0.05</clip_min>
+		<clip_max>400</clip_max>
+		<distortion_model>plumb_bob</distortion_model>
+		<k1>-0.284</k1> <k2>0.074</k2> <p1>-0.0001</p1> <p2>4e-05</p2> <k3>0</k3>
+		<grayscale>true</grayscale>
+		<exposure_time>0.005</exposure_time>
+		<exposure_max_samples>8</exposure_max_samples>
+		<vignetting_v1>-0.15</vignetting_v1>
+		<vignetting_v2>0.0</vignetting_v2>
+		<vignetting_v3>0.0</vignetting_v3>
+		<image_noise_std>2.0</image_noise_std>
+		<preview_win_visible>false</preview_win_visible>
+	</sensor>
+	<sensor class="camera" name="cam2">
+		<!-- Kannala-Brandt fisheye, 640x640 mono8, 190 deg image circle inscribed in the
+		     image, global shutter, 20 Hz -->
+		<pose_3d>0.10 0.0 0.69 -90.0 0.0 -90.0</pose_3d>
+		<sensor_period>0.05</sensor_period>
+		<ncols>640</ncols>
+		<nrows>640</nrows>
+		<fx>196.5</fx>
+		<fy>196.2</fy>
+		<cx>319.2</cx>
+		<cy>320.6</cy>
+		<clip_min>0.05</clip_min>
+		<clip_max>400</clip_max>
+		<distortion_model>kannala_brandt</distortion_model>
+		<k1>0.0034</k1> <k2>0.0007</k2> <k3>-0.0021</k3> <k4>0.0002</k4>
+		<image_circle_fov_deg>190</image_circle_fov_deg>
+		<grayscale>true</grayscale>
+		<exposure_time>0.005</exposure_time>
+		<exposure_max_samples>8</exposure_max_samples>
+		<vignetting_v1>-0.3</vignetting_v1>
+		<vignetting_v2>0.0</vignetting_v2>
+		<vignetting_v3>0.0</vignetting_v3>
+		<image_noise_std>2.0</image_noise_std>
+		<preview_win_visible>false</preview_win_visible>
+	</sensor>
+	<sensor class="gnss" name="gnss_rtk">
+		<!-- Dual-band RTK receiver (u-blox ZED-F9P class: RTK 0.01 m + 1 ppm CEP,
+		     10 Hz): fixed, float, single or no solution from the visible sky -->
+		<pose_3d>-0.10 -0.10 0.90 0 0 0</pose_3d>
+		<sensor_period>0.1</sensor_period>
+		<fix_type>rtk_fixed</fix_type>
+		<horizontal_std_noise>0.01</horizontal_std_noise>
+		<vertical_std_noise>0.02</vertical_std_noise>
+		<correlated_horizontal_std>0.005</correlated_horizontal_std>
+		<correlated_vertical_std>0.01</correlated_vertical_std>
+		<correlated_time_constant>60</correlated_time_constant>
+		<sky_visibility elevation_mask_deg="15" rays="400" max_range="1000">
+			<level min_fraction="0.75" fix_type="rtk_fixed" horizontal_std_noise="0.01" vertical_std_noise="0.02"
+			       correlated_horizontal_std="0.005" correlated_vertical_std="0.01" />
+			<level min_fraction="0.5" fix_type="rtk_float" horizontal_std_noise="0.1" vertical_std_noise="0.2"
+			       correlated_horizontal_std="0.2" correlated_vertical_std="0.4" />
+			<level min_fraction="0.3" fix_type="single" horizontal_std_noise="0.5" vertical_std_noise="1.0"
+			       correlated_horizontal_std="1.5" correlated_vertical_std="3.0" />
+		</sky_visibility>
+	</sensor>
+	<sensor class="gnss" name="gnss_spp">
+		<!-- Single-frequency standard receiver (u-blox NEO-M8N class: 2.5 m CEP, 5 Hz):
+		     single point solutions, degraded or lost under a partial sky -->
+		<pose_3d>-0.10 0.10 0.90 0 0 0</pose_3d>
+		<sensor_period>0.2</sensor_period>
+		<fix_type>single</fix_type>
+		<horizontal_std_noise>0.3</horizontal_std_noise>
+		<vertical_std_noise>0.6</vertical_std_noise>
+		<correlated_horizontal_std>1.5</correlated_horizontal_std>
+		<correlated_vertical_std>3.0</correlated_vertical_std>
+		<correlated_time_constant>120</correlated_time_constant>
+		<sky_visibility elevation_mask_deg="10" rays="400" max_range="1000">
+			<level min_fraction="0.5" fix_type="single" horizontal_std_noise="0.3" vertical_std_noise="0.6"
+			       correlated_horizontal_std="1.5" correlated_vertical_std="3.0" />
+			<level min_fraction="0.25" fix_type="single" horizontal_std_noise="1.0" vertical_std_noise="2.0"
+			       correlated_horizontal_std="4.0" correlated_vertical_std="8.0" />
+		</sky_visibility>
+	</sensor>
+</vehicle>
