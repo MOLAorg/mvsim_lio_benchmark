@@ -49,3 +49,19 @@ python3 evaluation/collect.py --no-tar
 
 `cores.txt` lists the cores the jobs may use, comma-separated, with ranges (e.g. `0-7,16`); it is
 re-read before each launch. Traj-LO runs on rolling-shutter variants only.
+
+## Visual-inertial evaluation (`vio/`)
+
+For renders with cameras. `tools/rawlog_tools/rawlog-to-euroc` exports a render
+to the EuRoC layout with Kalibr calibration files, which VIO methods read
+directly; `vio/eval_vio.py` gives the APE of an IMU-frame estimate (TUM, or the
+OpenVINS state file) against the export's ground truth, with SE(3) and yaw-only
+(4-DoF) alignment:
+
+```bash
+rawlog-to-euroc --gray --threads 8 seq.rawlog seq_euroc
+python3 evaluation/vio/eval_vio.py seq_euroc/mav0/state_groundtruth_estimate0/data.csv est.tum
+```
+
+Runners and configurations of GPL-licensed methods are kept in a separate
+repository.

@@ -1,6 +1,6 @@
 # rawlog tools
 
-Two small C++ tools for checking and maintaining the published rawlogs.
+Small C++ tools for checking, maintaining and exporting the rawlogs.
 
 - `compare-rawlogs A.rawlog B.rawlog`: compares the LiDAR sweeps of two
   renders of the same sequence (point positions, per-point `t` and `ring`)
@@ -19,6 +19,21 @@ Two small C++ tools for checking and maintaining the published rawlogs.
   `imu.txt`, `odometry.txt`, `extrinsics.yaml`; format in
   `hf/text_README.md`), piping `lidar.txt` through `COMPRESS_CMD` if given.
   `tools/export_text.sh` runs it on every published rawlog.
+
+- `rawlog-to-euroc [--gray] [--threads N] IN.rawlog OUT_DIR`: exports the
+  cameras and IMUs of a render with cameras to the EuRoC / ASL layout read by
+  most VIO methods (ORB-SLAM3, Basalt, OpenVINS): `mav0/camN/data/<t_ns>.png`
+  and `data.csv`,
+  `mav0/imuN/data.csv`, `sensor.yaml` files, and
+  `mav0/state_groundtruth_estimate0/data.csv` (pose of `imu0`, from the vehicle
+  ground truth). From `IN.gt.yaml` it writes the Kalibr files `camchain.yaml`
+  (intrinsics, `radtan` for MVSim's `plumb_bob` and `none`, `equidistant` for
+  `kannala_brandt`, `T_cam_imu` of the optical frame, `T_cn_cnm1`,
+  `timeshift_cam_imu` from the clock offsets) and `imuN.yaml` (noise
+  densities: the per-sample white noise std times `sqrt(1/rate)`; the bias
+  random walk as is). Sensors are numbered by sorted label. Stamps are
+  integer ns (no floating-point rounding). `--gray` writes 8-bit grayscale
+  PNGs; otherwise the PNGs are copied.
 
 Build (needs MRPT, e.g. from `source tools/env.sh`):
 

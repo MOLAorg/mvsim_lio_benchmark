@@ -39,7 +39,11 @@ generated data is NOT in git; on the machine where it was made it lives in
    sweeps at `gt_200hz.tum`) or maps implied by an estimated trajectory.
    `tools/make_banner.py` renders `docs/banner.{gif,mp4}` from such maps.
 6. `tools/rawlog_tools` (C++): `compare-rawlogs` (identical points of two
-   renders, label histogram) and `set-imu-pose` (in-place IMU pose fix).
+   renders, label histogram), `set-imu-pose` (in-place IMU pose fix) and
+   `rawlog-to-euroc` (cameras and IMUs of a render to the EuRoC/ASL layout
+   with Kalibr `camchain.yaml`/`imuN.yaml` from `<output>.gt.yaml`;
+   `evaluation/vio/eval_vio.py` scores VIO estimates against its ground truth).
+   Runners of GPL methods (e.g. OpenVINS) are kept out of this BSD repo.
 7. Hosting: the data is on the Hugging Face Hub, dataset `MOLAorg/MVSim-LIO`.
    Its card is `hf/README.md` (keep it in sync with this README, including the
    data access notes for AI agents). `tools/hf_stage.py`

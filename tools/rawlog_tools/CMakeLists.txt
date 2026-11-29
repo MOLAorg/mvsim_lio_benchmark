@@ -18,3 +18,6 @@ target_link_libraries(set-imu-pose mrpt::mrpt_maps mrpt::mrpt_obs)
 
 add_executable(rawlog-to-text rawlog_to_text.cpp)
 target_link_libraries(rawlog-to-text mrpt::mrpt_maps mrpt::mrpt_obs)
+
+add_executable(rawlog-to-euroc rawlog_to_euroc.cpp)
+target_link_libraries(rawlog-to-euroc mrpt::mrpt_maps mrpt::mrpt_obs)
