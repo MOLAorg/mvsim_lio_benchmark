@@ -123,6 +123,7 @@ re-render published files without the owner's approval.
 - MRPT/mvsim#168, heightfield z bounds cached. The elevation-map ray cast
   scanned the whole matrix per ray, about 100x slower than real time on a
   400 x 400 grid. Output is unchanged (checked bit for bit).
+- **Compatibility gates:** when code is gated by a header check, feature macro or version test (`__has_include`, `*_HAS_*`, `MRPT_VERSION >= ...`) only so it builds against dependency versions already released in the active ROS 2 distros, add it to "Compatibility gates" below (gate, dependency, first version with it, date). About once a month, check whether every active (non-EOL) ROS 2 distro ships that version (`ros/rosdistro` `<distro>/distribution.yaml`, then the binary sync); once all do, delete the fallback code and the entry.
 
 ## Road worlds and moving traffic
 
@@ -307,3 +308,7 @@ every ray hits, are the slowest; the dog worlds ran at about 3x under load).
 The first release (130 sequences) took about 40 minutes on 40 cores; the 20
 dog sequences about 30 minutes on 16 cores. `make_docs.py --manifest` hashes
 all 109 GB in a few minutes.
+
+## Compatibility gates
+
+None.
