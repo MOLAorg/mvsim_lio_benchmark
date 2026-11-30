@@ -14,11 +14,27 @@ Small C++ tools for checking, maintaining and exporting the rawlogs.
   pose (`0.05 -0.03 0.45 0 0 0`); the result is byte-identical to a render
   with the fixed generator.
 
-- `rawlog-to-text IN.rawlog OUT_DIR [COMPRESS_CMD [EXT]]`: exports a rawlog
-  to the plain-text tables of the Hub copy (`lidar.txt`, `sweeps.txt`,
-  `imu.txt`, `odometry.txt`, `extrinsics.yaml`; format in
+- `rawlog-to-text [--no-points] IN.rawlog OUT_DIR [COMPRESS_CMD [EXT]]`:
+  exports a rawlog to the plain-text tables of the Hub copy (`lidar.txt`,
+  `sweeps.txt`, `imu.txt`, `odometry.txt`, `extrinsics.yaml`; format in
   `hf/text_README.md`), piping `lidar.txt` through `COMPRESS_CMD` if given.
-  `tools/export_text.sh` runs it on every published rawlog.
+  `--no-points` skips `lidar.txt`. `tools/export_text.sh` runs it on every
+  published rawlog. Renders with GNSS receivers also get one table per
+  receiver, `gnss_<label>.txt` (`<label>.txt` if the label starts with
+  `gnss`, e.g. `gnss_rtk.txt`), one line per epoch with a solution (outages
+  have none):
+
+  ```text
+  # stamp_s lat_deg lon_deg height_m fix quality sigma_e sigma_n sigma_u
+  100.0000000 36.9999740672 -2.5037085252 50.8756 rtk_fixed 4 0.0111803399 0.0111803399 0.0223606798
+  ```
+
+  Position of the antenna from the NMEA GGA message (`height_m`: its altitude
+  field, the WGS84 ellipsoidal height in MVSim renders); `fix`: solution type
+  as MVSim names it (`no_fix`, `single`, `dgps`, `rtk_float`, `rtk_fixed`);
+  `quality`: the GGA fix quality (0, 1, 2, 4, 5); `sigma_e/n/u`: square roots
+  of the diagonal of the reported ENU covariance [m] (MVSim reports a diagonal
+  one, of its white plus correlated error).
 
 - `rawlog-to-euroc [--gray] [--threads N] IN.rawlog OUT_DIR`: exports the
   cameras and IMUs of a render with cameras to the EuRoC / ASL layout read by

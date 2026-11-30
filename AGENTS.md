@@ -54,7 +54,14 @@ generated data is NOT in git; on the machine where it was made it lives in
    Runners of GPL methods are kept out of this BSD repo: OpenVINS runs with
    `ov_euroc` (github.com/MOLAorg/ov_euroc, GPL-3.0: offline runner and
    `make_openvins_config.py`; dynamic initialization, since the sequences
-   start from rest too gently for the static one).
+   start from rest too gently for the static one). `rawlog-to-text` also
+   writes one `gnss_<label>.txt` per GNSS receiver (position, solution type,
+   reported ENU sigmas) and skips the points with `--no-points`.
+   `tools/video` makes the per-sequence YouTube videos of the camera renders
+   (`make_video.py`, 4K at 20 fps): cameras, IMU and GNSS plots, and two
+   OpenGL panels from `bench-video-panels` (C++, links MVSim to load the
+   world: a LiDAR chase view and the world seen by a following camera, both
+   with a cutaway in worlds whose screenshots use one). See its README.
 7. Hosting: the data is on the Hugging Face Hub, dataset `MOLAorg/MVSim-LIO`.
    Its card is `hf/README.md` (keep it in sync with this README, including the
    data access notes for AI agents). `tools/hf_stage.py`
