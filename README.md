@@ -834,3 +834,19 @@ their sizes and SHA-256 checksums is in [MANIFEST.tsv](MANIFEST.tsv) and
 - Generated datasets (`.rawlog`, `.gt.tum`): CC BY 4.0, see
   [DATA_LICENSE.md](DATA_LICENSE.md). Commercial use and model training are
   allowed with attribution.
+
+## Citation
+
+If you use this dataset, please cite the paper
+([arXiv:2611.35334](https://arxiv.org/abs/2611.35334)):
+
+```bibtex
+@misc{gomezespinosa2026mvsim,
+  title         = {A Simulated {LiDAR}-Inertial Odometry Benchmark with Exact Trajectory and Map Ground Truth},
+  author        = {G{\'o}mez-Espinosa, Ana and Torres-Moreno, Jos{\'e} Luis and Blanco-Claraco, Jos{\'e} Luis},
+  year          = {2026},
+  eprint        = {2611.35334},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO}
+}
+```

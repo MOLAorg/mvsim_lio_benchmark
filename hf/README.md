@@ -10,6 +10,7 @@ tags:
 - slam
 - point-cloud
 - simulation
+- synthetic
 - semantic-labels
 - mrpt
 task_categories:
@@ -23,6 +24,8 @@ viewer: false
 
 Formerly MVSim-LIO (old links redirect here). Stereo, fisheye and GNSS data along the same
 trajectories are coming with the release `v3.0`.
+
+Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 
 ![Exact ground-truth maps and trajectories of six of the worlds](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/resolve/main/assets/banner.gif)
 
@@ -322,5 +325,17 @@ any purpose, including commercial use and model training, with attribution.
 
 ## Citation
 
-A paper describing the benchmark is in preparation; its reference will be added here. Until
-then, please cite this dataset page.
+If you use this dataset, please cite the paper
+([arXiv:2611.35334](https://arxiv.org/abs/2611.35334)):
+
+```bibtex
+@misc{gomezespinosa2026mvsim,
+  title         = {A Simulated {LiDAR}-Inertial Odometry Benchmark with Exact Trajectory and Map Ground Truth},
+  author        = {G{\'o}mez-Espinosa, Ana and Torres-Moreno, Jos{\'e} Luis and Blanco-Claraco, Jos{\'e} Luis},
+  year          = {2026},
+  eprint        = {2611.35334},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO}
+}
+```
+
