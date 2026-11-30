@@ -407,8 +407,9 @@ def _asphalt_base(c, color):
 
 
 def tile_asphalt(c):
-    """Road asphalt: repairs, cracks, oil, aggregate, manholes, grates and
-    sparse markings (dashes, arrows, words)."""
+    """Road asphalt: repairs, cracks, oil, aggregate, manholes and grates.
+    No markings: a tile does not know the road direction, so lane lines and
+    arrows are painted by the worlds along their lanes (World.paint())."""
     rng = c.rng
     color = c.color
     _asphalt_base(c, color)
@@ -416,19 +417,7 @@ def tile_asphalt(c):
         c.manhole(*c.rand_xy(), rng.uniform(0.3, 0.4), (90, 90, 88))
     for _ in range(c.count(0.3, 0.6)):
         c.grate(*c.rand_xy(), 0.5, 0.3, (80, 80, 80))
-    for _ in range(c.count(0.8, 1.5)):  # lane dashes
-        x, y = c.rand_xy()
-        paint = WHITE if rng.random() < 0.7 else YELLOW
-        if rng.random() < 0.5:
-            c.rect(x, y, 3.0, 0.15, fill=paint)
-        else:
-            c.rect(x, y, 0.15, 3.0, fill=paint)
-    for _ in range(c.count(0.3, 0.6)):
-        c.arrow(*c.rand_xy(), rng.uniform(2.0, 4.0), 0.2, rng.integers(0, 4) * math.pi / 2, WHITE)
-    for _ in range(c.count(0.2, 0.5)):
-        word = WORDS[int(rng.integers(len(WORDS)))]
-        c.text(*c.rand_xy(), rng.uniform(0.6, 1.2), word, WHITE if rng.random() < 0.7 else YELLOW)
-    # Worn paint: asphalt-colored grit over everything (markings add no relief).
+    # Aggregate: asphalt-colored grit.
     c.grit(c.count(2300), (0.006, 0.02), color, (0.6, 1.1))
 
 
@@ -1449,7 +1438,7 @@ class Textures:
         bottom faces of their own (boxes, cylinders and prisms), textured as
         BLOCK_CAPS says."""
         tags = self.tags(label, xml, normal_map=False)
-        if not tags:
+        if not tags or '<intangible>' in xml:  # road paint, lamp panels: own colors
             return xml
         for face, name in (BLOCK_CAPS.get(CLASS_NAMES.get(label), {}).items() if caps else ()):
             fam = self.families.get(name, name)

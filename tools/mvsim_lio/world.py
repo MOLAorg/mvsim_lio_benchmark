@@ -170,7 +170,7 @@ class World:
             self.classes[key] = f'c{len(self.classes):04d}'
         return self.classes[key]
 
-    def _block(self, geom_xml, pose, color, zmin, name=None):
+    def _block(self, geom_xml, pose, color, zmin, name=None, intangible=False):
         cls = self._class(geom_xml, color)
         x, y, z, yaw, pitch, roll = pose
         self.block_zmin.append(zmin)
@@ -178,11 +178,36 @@ class World:
         self.block_caps.append(not any(f'type="{g}"' in geom_xml
                                        for g in ('sphere', 'ramp', 'semi_cylinder_bump')))
         tag = f'<block name="{name}" class="{cls}">' if name else f'<block class="{cls}">'
+        extra = '<intangible>true</intangible>' if intangible else ''
         self.blocks.append(
             f'{tag}<init_pose3d>{_n(x)} {_n(y)} {_n(z)} '
             f'{_n(math.degrees(yaw), 2)} {_n(math.degrees(pitch), 2)} {_n(math.degrees(roll), 2)}'
-            f'</init_pose3d>{self._tags()}</block>\n')
+            f'</init_pose3d>{extra}{self._tags()}</block>\n')
         self.n_prims += 1
+
+    def paint(self, x, y, length, width, yaw, z=0.0, color=None):
+        """Road paint: a strip `length` m long along `yaw` and `width` m wide,
+        centered at (x, y) on a surface at height z. Rendering only: an
+        intangible thin box (PAINT_THICKNESS), which the ray tracer skips."""
+        c, s = math.cos(yaw), math.sin(yaw)
+        ox = x - (c * length / 2 - s * width / 2)
+        oy = y - (s * length / 2 + c * width / 2)
+        geom = (f'<geometry type="box" lx="{_n(length)}" ly="{_n(width)}" '
+                f'lz="{PAINT_THICKNESS}" />')
+        self._block(geom, (ox, oy, z, yaw, 0.0, 0.0), color or PAINT_COLOR, z, intangible=True)
+
+    def paint_arrow(self, x, y, yaw, z=0.0, length=5.0, color=None):
+        """A straight road arrow painted with its tail at (x, y), pointing
+        along `yaw` (see paint())."""
+        head = 0.36 * length
+        shaft = length - head
+        c, s = math.cos(yaw), math.sin(yaw)
+        self.paint(x + c * shaft / 2, y + s * shaft / 2, shaft, 0.18, yaw, z, color)
+        w = 0.6
+        geom = (f'<shape><pt>0 {_n(-w / 2)}</pt><pt>{_n(head)} 0</pt><pt>0 {_n(w / 2)}</pt>'
+                f'</shape><zmin>0</zmin><zmax>{PAINT_THICKNESS}</zmax>')
+        self._block(geom, (x + c * shaft, y + s * shaft, z, yaw, 0.0, 0.0), color or PAINT_COLOR,
+                    z, intangible=True)
 
     # ------------------------------------------------------------------
     def box(self, cx, cy, z0, lx, ly, lz, yaw=0.0, color='#a0a0a0', drivable=False, plot=True,
@@ -402,6 +427,11 @@ class World:
         out.append('</mvsim_world>\n')
         return ''.join(out)
 
+
+# Road paint (World.paint(), World.paint_arrow()): color, and thickness [m] (a
+# thin box above the road surface, thick enough for the depth buffer at range).
+PAINT_COLOR = '#e4e4dc'
+PAINT_THICKNESS = 0.01
 
 # Latitude, longitude [deg] and ellipsoidal height [m] of the origin of every
 # world. GNSS errors do not depend on it (no satellite geometry is modeled).

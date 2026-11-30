@@ -66,6 +66,36 @@ def block_buildings(w, rng, cx, cy, kind):
             w.cylinder(cx, cy, 0.0, 0.4, 2.5, color='#909090')
 
 
+def road_paint(w):
+    """Road paint on the street grid: dashed center lines, stop lines before
+    the intersections (not at the corners of the outer ring), and straight
+    arrows in the lanes that can go straight on (right-hand traffic, lanes
+    2.75 m from the center line, as the car trajectory)."""
+    hw = 8.0  # half street width
+    lane = 2.75
+    corner = max(STREETS)
+    for a in STREETS:
+        # A street along y at x = a (r = 1: the lane towards +y is at x > a),
+        # and one along x at y = a (r = -1: the lane towards +x is at y < a).
+        for axis, r, yaw in (('y', 1.0, math.pi / 2), ('x', -1.0, 0.0)):
+            def xy(u, v):
+                return (a + v, u) if axis == 'y' else (u, a + v)
+
+            for b0, b1 in zip(STREETS[:-1], STREETS[1:]):
+                lo, hi = b0 + hw + 2.0, b1 - hw - 2.0
+                for u in np.arange(lo + 1.5, hi - 1.5, 9.0):
+                    w.paint(*xy(u, 0.0), 3.0, 0.15, yaw)
+                # Towards +u, before the intersection at b1; towards -u, at b0:
+                for b, sgn, more in ((b1, 1.0, b1 < STREETS[-1]), (b0, -1.0, b0 > STREETS[0])):
+                    us = b - sgn * (hw + 1.0)
+                    v = sgn * r * (hw - 0.5) / 2
+                    if not (abs(a) == corner and abs(b) == corner):
+                        w.paint(*xy(us, v), hw - 0.5, 0.4, yaw + math.pi / 2)
+                    if more:
+                        heading = yaw if sgn > 0 else yaw + math.pi
+                        w.paint_arrow(*xy(us - sgn * 18.0, sgn * r * lane), heading)
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     E = 185.0
@@ -73,6 +103,7 @@ def make_world():
     w.sun, w.ambient = (250.0, 45.0), 0.35
     with w.semantic('road'):
         w.hplane(-E, E, -E, E, 0.0, color='#505050')
+        road_paint(w)
     kinds = {(0, 0): 'quad', (1, 0): 'court', (2, 0): 'quad', (0, 1): 'slabs', (1, 1): 'quad',
              (2, 1): 'park', (0, 2): 'quad', (1, 2): 'slabs', (2, 2): 'court'}
     for i in range(3):

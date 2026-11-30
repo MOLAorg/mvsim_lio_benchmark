@@ -57,6 +57,27 @@ def lamps(w):
         w.lamp(x, y, HCEIL, LAMP_STEP, 0.55, color='#ffe6c4')
 
 
+def road_paint(w):
+    """Road paint along the axis, from the west approach to the turnaround:
+    edge lines, a center line (solid in the tunnel, dashed outside) and
+    arrows in the driving direction of each lane (right-hand traffic)."""
+    for s in np.arange(-90.0, LENGTH + 65.0, 5.0):
+        for side in (-1, 1):
+            x, y, th = at(s + 2.5, side * 3.7)
+            w.paint(x, y, 5.05, 0.15, th)
+        if 0.0 <= s < LENGTH:
+            x, y, th = at(s + 2.5, 0.0)
+            w.paint(x, y, 5.05, 0.15, th)
+    for s in list(np.arange(-90.0, -3.0, 9.0)) + list(np.arange(LENGTH + 3.0, LENGTH + 62.0, 9.0)):
+        x, y, th = at(s + 1.5, 0.0)
+        w.paint(x, y, 3.0, 0.15, th)
+    for s in np.arange(-60.0, LENGTH + 40.0, 60.0):
+        x, y, th = at(s, -1.9)
+        w.paint_arrow(x, y, th)
+        x, y, th = at(s + 35.0, 1.9)
+        w.paint_arrow(x, y, th + math.pi)
+
+
 def make_world():
     rng = np.random.default_rng(SEED)
     xe, ye, the = centerline(LENGTH)
@@ -64,6 +85,7 @@ def make_world():
     w.sun, w.ambient = (200.0, 35.0), 0.3
     with w.semantic('road'):
         w.hplane(-400, xe + 120, -80, ye + 120, 0.0, color='#505050')
+        road_paint(w)
     seg = 5.0
     niches = [150.0 * k for k in range(1, int(LENGTH / 150) + 1) if 150.0 * k < LENGTH - 10]
     for s in np.arange(0.0, LENGTH, seg):
