@@ -1,11 +1,12 @@
-<h1 align="center">MVSim-LIO</h1>
+<h1 align="center">MVSim-SLAM-Bench</h1>
 
 <p align="center"><b>A simulated LiDAR-inertial odometry benchmark with exact ground truth</b><br>
-15 worlds · 30 trajectories · 20.1 km · 9 sensor variants · 25 billion labeled points</p>
+15 worlds · 30 trajectories · 20.1 km · 9 sensor variants · 25 billion labeled points<br>
+<i>Formerly MVSim-LIO. Stereo, fisheye and GNSS data along the same trajectories: coming with release v3.0.</i></p>
 
 <p align="center">
-  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-LIO"><img alt="Dataset on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MOLAorg%2FMVSim--LIO-ffd21e"></a>
-  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-LIO/tree/v2.1"><img alt="Data release v2.1" src="https://img.shields.io/badge/data%20release-v2.1-2a78d6"></a>
+  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench"><img alt="Dataset on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MOLAorg%2FMVSim--SLAM--Bench-ffd21e"></a>
+  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/tree/v2.1"><img alt="Data release v2.1" src="https://img.shields.io/badge/data%20release-v2.1-2a78d6"></a>
   <img alt="Size: 272 GB of rawlogs and 101 GB of plain text" src="https://img.shields.io/badge/size-272%20GB%20rawlog%20%2B%20101%20GB%20text-5e5d59">
   <a href="DATA_LICENSE.md"><img alt="Data license: CC BY 4.0" src="https://img.shields.io/badge/data-CC%20BY%204.0-1baf7a"></a>
   <a href="LICENSE"><img alt="Code license: BSD-3-Clause" src="https://img.shields.io/badge/code-BSD--3--Clause-1baf7a"></a>
@@ -14,7 +15,7 @@
 
 <p align="center">
   <a href="#get-the-data"><b>Get the data</b></a> ·
-  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-LIO">Hugging Face</a> ·
+  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench">Hugging Face</a> ·
   <a href="#for-ai-agents-and-scripts">For AI agents</a> ·
   <a href="#files">File format</a> ·
   <a href="#using-the-data-from-ros-2">ROS 2</a> ·
@@ -63,31 +64,31 @@ parameters are pinned in this repository, and the noise uses fixed seeds.
 ## Get the data
 
 > [!TIP]
-> The data is on the Hugging Face Hub: **[MOLAorg/MVSim-LIO](https://huggingface.co/datasets/MOLAorg/MVSim-LIO)**,
+> The data is on the Hugging Face Hub: **[MOLAorg/MVSim-SLAM-Bench](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench)**,
 > public, no account needed. Pin the release **`v2.1`** for reproducible results.
 
 With the `hf` CLI (`pip install -U huggingface_hub`):
 
 ```bash
 # One variant (realistic errors, OS1-32, rolling shutter) of all 30 sequences, with the 200 Hz ground truth (26 GB):
-hf download MOLAorg/MVSim-LIO --repo-type dataset --revision v2.1 --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v2.1 --local-dir mvsim_lio \
   --include "*/*/os1_32-real-rolling.*" --include "*/*/gt_200hz.tum"
 # One sequence, all its variants (5.3 GB):
-hf download MOLAorg/MVSim-LIO --repo-type dataset --revision v2.1 --local-dir mvsim_lio --include "office/spins/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v2.1 --local-dir mvsim_lio --include "office/spins/*"
 # Everything but the plain-text copy (272 GB):
-hf download MOLAorg/MVSim-LIO --repo-type dataset --revision v2.1 --local-dir mvsim_lio --exclude "text/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v2.1 --local-dir mvsim_lio --exclude "text/*"
 # The plain-text copy of one variant, with its NumPy-only reader (no MRPT or ROS needed):
-hf download MOLAorg/MVSim-LIO --repo-type dataset --revision v2.1 --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v2.1 --local-dir mvsim_lio \
   --include "text/*/*/os1_32-real-rolling/*" --include "text/*/*/gt_200hz.tum.xz" \
   --include "text/README.md" --include "text/mvsim_lio_text.py"
 # Check what you downloaded:
-hf download MOLAorg/MVSim-LIO SHA256SUMS --repo-type dataset --revision v2.1 --local-dir mvsim_lio
+hf download MOLAorg/MVSim-SLAM-Bench SHA256SUMS --repo-type dataset --revision v2.1 --local-dir mvsim_lio
 (cd mvsim_lio && sha256sum -c --ignore-missing SHA256SUMS)
 ```
 
 ### For AI agents and scripts
 
-- Repository `MOLAorg/MVSim-LIO`, repo type `dataset`, revision `v2.1`; public, no token needed.
+- Repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision `v2.1`; public, no token needed.
 - Read `MANIFEST.tsv` first (columns `path`, `bytes`, `sha256`; one row per rawlog, ground truth
   and metadata file) and select files from it rather than listing the repository.
 - Paths: `<world>/<trajectory>/<variant>.{rawlog,gt.tum,lidar1.gt.tum,gen.log,counts.json}`,
@@ -100,8 +101,8 @@ hf download MOLAorg/MVSim-LIO SHA256SUMS --repo-type dataset --revision v2.1 --l
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-LIO", "MANIFEST.tsv", repo_type="dataset", revision="v2.1")
-root = snapshot_download("MOLAorg/MVSim-LIO", repo_type="dataset", revision="v2.1", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v2.1")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v2.1", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 

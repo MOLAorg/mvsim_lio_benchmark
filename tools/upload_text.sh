@@ -4,7 +4,7 @@
 # get a marker in $OUT. Ends when every world is uploaded.
 set -u
 OUT=${OUT:-$HOME/hf_stage/text_copy}
-REPO=${REPO:-MOLAorg/MVSim-LIO}
+REPO=${REPO:-MOLAorg/MVSim-SLAM-Bench}
 MANIFEST=${MANIFEST:-$HOME/mvsim_lio_benchmark/MANIFEST.tsv}
 LOG=${LOG:-$HOME/txt_export/upload.log}
 HF=${HF:-$HOME/.local/bin/hf}

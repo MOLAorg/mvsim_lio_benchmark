@@ -1,4 +1,4 @@
-# MVSim-LIO: plain-text copy
+# MVSim-SLAM-Bench: plain-text copy
 
 The same data as the `.rawlog` files, in plain-text tables compressed with xz
 (read by Python's standard `lzma` module, `xz -d`, 7-Zip and most archivers).

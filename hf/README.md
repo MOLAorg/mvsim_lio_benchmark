@@ -1,6 +1,6 @@
 ---
 license: cc-by-4.0
-pretty_name: MVSim-LIO
+pretty_name: MVSim-SLAM-Bench
 tags:
 - robotics
 - lidar
@@ -19,9 +19,12 @@ size_categories:
 viewer: false
 ---
 
-# MVSim-LIO: a simulated LiDAR-inertial benchmark with exact ground truth
+# MVSim-SLAM-Bench: a simulated LiDAR-inertial benchmark with exact ground truth
 
-![Exact ground-truth maps and trajectories of six of the worlds](https://huggingface.co/datasets/MOLAorg/MVSim-LIO/resolve/main/assets/banner.gif)
+Formerly MVSim-LIO (old links redirect here). Stereo, fisheye and GNSS data along the same
+trajectories are coming with the release `v3.0`.
+
+![Exact ground-truth maps and trajectories of six of the worlds](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/resolve/main/assets/banner.gif)
 
 <sub>Exact maps (noise-free sweeps at the true poses) revealed along the ground-truth trajectory; inset: the MVSim world.</sub>
 
@@ -55,22 +58,22 @@ With the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/c
 
 ```bash
 # Everything but the plain-text copy (272 GB):
-hf download MOLAorg/MVSim-LIO --repo-type dataset --local-dir mvsim_lio --exclude "text/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio --exclude "text/*"
 
 # The plain-text copy of one variant, with its reader:
-hf download MOLAorg/MVSim-LIO --repo-type dataset --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio \
   --include "text/*/*/os1_32-real-rolling/*" --include "text/*/*/gt_200hz.tum.xz" \
   --include "text/README.md" --include "text/mvsim_lio_text.py"
 
 # One variant, with the 200 Hz ground truth of every sequence:
-hf download MOLAorg/MVSim-LIO --repo-type dataset --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio \
   --include "*/*/os1_32-real-rolling.*" --include "*/*/gt_200hz.tum"
 
 # One sequence, all its variants:
-hf download MOLAorg/MVSim-LIO --repo-type dataset --local-dir mvsim_lio --include "office/spins/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio --include "office/spins/*"
 ```
 
-**For AI agents and scripts**: repository `MOLAorg/MVSim-LIO`, repo type `dataset`, revision
+**For AI agents and scripts**: repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision
 `v2.1`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
 and metadata file) and select files from it rather than listing the repository; `SHA256SUMS`
 checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
@@ -82,8 +85,8 @@ checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-LIO", "MANIFEST.tsv", repo_type="dataset", revision="v2.1")
-root = snapshot_download("MOLAorg/MVSim-LIO", repo_type="dataset", revision="v2.1", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v2.1")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v2.1", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 
@@ -183,7 +186,7 @@ sequence, so the variants of a sequence are paired. The `os1_64` variants differ
   biases. The parameters are drawn per sequence from ranges that bracket two real Ouster
   sensors, and stored next to each rawlog as `<variant>.errors.json`. The first release of the
   `real` variants (another error model, with a grazing-angle cutoff and random mixed pixels) is
-  kept under the tag `v1.0`: `hf download MOLAorg/MVSim-LIO --repo-type dataset --revision v1.0`.
+  kept under the tag `v1.0`: `hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v1.0`.
   This release is tagged `v2.1`: the rawlogs of `v2.0` plus the plain-text copy.
 - **Global shutter**: the whole sweep is cast from the pose at the sweep start; every point has
   `t = 0`.

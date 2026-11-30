@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reader for the plain-text copy of MVSim-LIO. Needs only Python 3 and NumPy.
+"""Reader for the plain-text copy of MVSim-SLAM-Bench (formerly MVSim-LIO). Needs only Python 3 and NumPy.
 
 Each sequence variant is a folder `<world>/<trajectory>/<variant>/` with:
 

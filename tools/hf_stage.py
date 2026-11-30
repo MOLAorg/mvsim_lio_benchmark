@@ -8,7 +8,7 @@ Links every file of MANIFEST.tsv that belongs to the given variants (all of them
 the files every variant shares (gt_200hz.tum), and the dataset card (hf/README.md) with its
 banner. --manifest also links MANIFEST.tsv and SHA256SUMS. Then:
 
-  hf upload MOLAorg/MVSim-LIO DIR . --repo-type dataset
+  hf upload MOLAorg/MVSim-SLAM-Bench DIR . --repo-type dataset
 """
 import argparse
 import os
