@@ -36,7 +36,7 @@ Small C++ tools for checking, maintaining and exporting the rawlogs.
   of the diagonal of the reported ENU covariance [m] (MVSim reports a diagonal
   one, of its white plus correlated error).
 
-- `rawlog-to-euroc [--gray] [--threads N] IN.rawlog OUT_DIR`: exports the
+- `rawlog-to-euroc [--gray] [--threads N] [--calib-only] IN.rawlog OUT_DIR`: exports the
   cameras and IMUs of a render with cameras to the EuRoC / ASL layout read by
   most VIO methods (ORB-SLAM3, Basalt, OpenVINS): `mav0/camN/data/<t_ns>.png`
   and `data.csv`,

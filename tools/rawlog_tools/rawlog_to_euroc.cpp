@@ -1,7 +1,7 @@
 /* Exports the cameras and IMUs of a rawlog to the EuRoC / ASL folder layout,
  * with Kalibr calibration files, for visual-inertial odometry methods.
  *
- * Usage: rawlog-to-euroc [--gray] [--threads N] IN.rawlog OUT_DIR
+ * Usage: rawlog-to-euroc [--gray] [--threads N] [--calib-only] IN.rawlog OUT_DIR
  *
  * Reads the sensor ground truth IN.gt.yaml (mvsim/dataset_gt/1, written by
  * mvsim-dataset-gen next to the rawlog) and writes into OUT_DIR:
@@ -15,7 +15,8 @@
  * Cameras and IMUs are numbered in the alphabetical order of their labels.
  * Times are the observation stamps in ns since the Unix epoch. Images are
  * copied verbatim, or converted to 8-bit grayscale with --gray, by N worker
- * threads (default 4).
+ * threads (default 4). --calib-only writes only camchain.yaml and imuN.yaml
+ * (from IN.gt.yaml; the rawlog and its images are not read).
  */
 #include <mrpt/containers/yaml.h>
 #include <mrpt/io/CFileGZInputStream.h>
@@ -455,6 +456,7 @@ class ImageWriter
 int main(int argc, char** argv)
 {
 	bool gray = false;
+	bool calibOnly = false;
 	size_t threads = 4;
 	std::vector<std::string> args;
 	for (int i = 1; i < argc; i++)
@@ -463,6 +465,10 @@ int main(int argc, char** argv)
 		if (a == "--gray")
 		{
 			gray = true;
+		}
+		else if (a == "--calib-only")
+		{
+			calibOnly = true;
 		}
 		else if (a == "--threads" && i + 1 < argc)
 		{
@@ -475,7 +481,8 @@ int main(int argc, char** argv)
 	}
 	if (args.size() != 2)
 	{
-		std::fprintf(stderr, "Usage: %s [--gray] [--threads N] IN.rawlog OUT_DIR\n", argv[0]);
+		std::fprintf(
+			stderr, "Usage: %s [--gray] [--threads N] [--calib-only] IN.rawlog OUT_DIR\n", argv[0]);
 		return 2;
 	}
 	const std::string rawlogPath = args[0];
@@ -521,6 +528,15 @@ int main(int argc, char** argv)
 		if (cams.empty() || imus.empty())
 		{
 			throw std::runtime_error("The dataset needs at least one camera and one IMU");
+		}
+		if (calibOnly)
+		{
+			fs::create_directories(outDir);
+			writeCalibration(outDir, cams, imus);
+			std::printf(
+				"Kalibr files of %zu cameras and %zu IMUs in %s\n", cams.size(), imus.size(),
+				outDir.c_str());
+			return 0;
 		}
 		std::map<std::string, Camera*> camByLabel;
 		std::map<std::string, Imu*> imuByLabel;
