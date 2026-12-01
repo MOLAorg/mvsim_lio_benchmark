@@ -6,8 +6,12 @@
                                    markers (worlds, sequences, gallery, manifest,
                                    validation; worlds whose world.py has
                                    HOSTED = False go to the extra_worlds table only)
+  hf/README.md                     the sequences table (dataset card)
   MANIFEST.tsv, SHA256SUMS         every generated file: size and sha256
                                    (only with --manifest; hashing takes a while)
+
+Video links (a column of the sequence tables, once any is set) come from
+tools/video/videos.json (see tools/video/youtube_meta.py).
 
 Usage: tools/make_docs.py [--manifest] [--data /mnt/datasets/mvsim_lio_benchmark]
 """
@@ -23,6 +27,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from build_worlds import load_world_module  # noqa: E402
+
+VIDEOS = ROOT / 'tools' / 'video' / 'videos.json'
+
+
+def load_videos():
+    """({world/traj: url}, playlist url) of the sequence videos."""
+    if not VIDEOS.exists():
+        return {}, ''
+    v = json.loads(VIDEOS.read_text())
+    return {e['sequence']: e['url'] for e in v['videos'] if e.get('url')}, v.get('playlist', '')
+
 
 VARIANT_ORDER = ['os1_32-clean-global', 'os1_32-clean-rolling', 'os1_32-noisy-global',
                  'os1_32-noisy-rolling', 'os1_32-real-global', 'os1_32-real-rolling',
@@ -54,7 +69,7 @@ def fmt_dur(s):
     return f'{int(s // 60)}:{int(round(s % 60)):02d}'
 
 
-def world_readme(d):
+def world_readme(d, videos):
     name = d['name']
     shots = sorted((ROOT / 'worlds' / name).glob('screenshot*.png'))
     lines = [f'# {name}', '', d['doc'], '',
@@ -67,15 +82,23 @@ def world_readme(d):
     for s in shots:
         lines.append(f'![{name} {s.stem}]({s.name})')
     lines += ['', '![trajectories](trajectories.png)', '',
-              '| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |',
-              '|---|---|---|---|---|---|---|---|']
+              '| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |'
+              + (' video |' if videos else ''),
+              '|---|---|---|---|---|---|---|---|' + ('---|' if videos else '')]
     for t, s in d['stats'].items():
         lines.append(f'| `{t}` | {s["platform"]} | {fmt_dur(s["duration"])} | {s["length"]:.0f} m | '
                      f'{s["vmax"]:.1f} m/s | {s["pitch_max_deg"]:.0f} / {s["roll_max_deg"]:.0f} deg | '
-                     f'{s["z_range"]:.1f} m | {s["description"]} |')
+                     f'{s["z_range"]:.1f} m | {s["description"]} |' + video_cell(videos, f'{name}/{t}'))
     lines += ['', 'Regenerate only this world:', '', '```bash',
               f'tools/build_worlds.py {name}', f'tools/generate.py --worlds {name}', '```', '']
     (ROOT / 'worlds' / name / 'README.md').write_text('\n'.join(lines))
+
+
+def video_cell(videos, seq):
+    """The video column of a table row (none without any video link)."""
+    if not videos:
+        return ''
+    return f' [video]({videos[seq]}) |' if seq in videos else ' |'
 
 
 def replace_block(text, key, body):
@@ -172,8 +195,9 @@ def main():
     a = ap.parse_args()
     data = Path(a.data)
     descs = [describe(n) for n in world_names()]
+    videos, playlist = load_videos()
     for d in descs:
-        world_readme(d)
+        world_readme(d, videos)
     # Worlds outside the hosted set get a table of their own and stay out of
     # the tables and totals of the data.
     extra = [d for d in descs if not d['hosted']]
@@ -203,15 +227,23 @@ def main():
                  f'<img src="worlds/{d["name"]}/trajectories.png" width="40%">\n')
     readme = replace_block(readme, 'gallery', '\n'.join(g))
     # Sequences table with motion statistics
-    rows = ['| sequence | carrier | duration | length | max speed | max yaw rate | max pitch / roll | z range |',
-            '|---|---|---|---|---|---|---|---|']
+    rows = ['| sequence | carrier | duration | length | max speed | max yaw rate | max pitch / roll | z range |'
+            + (' video |' if videos else ''),
+            '|---|---|---|---|---|---|---|---|' + ('---|' if videos else '')]
     total = 0.0
     for d in descs:
         for t, s in d['stats'].items():
             total += s['duration']
             rows.append(f'| `{d["name"]}/{t}` | {s["platform"]} | {fmt_dur(s["duration"])} | '
                         f'{s["length"]:.0f} m | {s["vmax"]:.1f} m/s | {s["yawrate_max_deg"]:.0f} deg/s | '
-                        f'{s["pitch_max_deg"]:.0f} / {s["roll_max_deg"]:.0f} deg | {s["z_range"]:.1f} m |')
+                        f'{s["pitch_max_deg"]:.0f} / {s["roll_max_deg"]:.0f} deg | {s["z_range"]:.1f} m |'
+                        + video_cell(videos, f'{d["name"]}/{t}'))
+    if videos:
+        rows.append('\nVideos: the cameras, the LiDAR, the IMU and the GNSS of each sequence in real time '
+                    '(4K, camera variant)' + (f'; all of them in [this playlist]({playlist})' if playlist
+                                              else '') + '.')
+    card = (ROOT / 'hf' / 'README.md').read_text()
+    (ROOT / 'hf' / 'README.md').write_text(replace_block(card, 'sequences', '\n'.join(rows)))
     rows.append(f'\nTotal: {sum(len(d["stats"]) for d in descs)} trajectories, '
                 f'{total / 60:.0f} minutes, per sensor variant.')
     readme = replace_block(readme, 'sequences', '\n'.join(rows))

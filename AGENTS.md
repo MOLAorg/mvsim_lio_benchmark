@@ -67,6 +67,9 @@ generated data is NOT in git; on the machine where it was made it lives in
    OpenGL panels from `bench-video-panels` (C++, links MVSim to load the
    world: a LiDAR chase view and the world seen by a following camera, both
    with a cutaway in worlds whose screenshots use one). See its README.
+   `youtube_meta.py` writes the titles and descriptions to `videos.json`,
+   whose URLs (filled in after uploading) become the video column of the
+   sequence tables (`make_docs.py`, also in `hf/README.md`).
 7. Hosting: the data is on the Hugging Face Hub, dataset `MOLAorg/MVSim-SLAM-Bench`.
    Its card is `hf/README.md` (keep it in sync with this README, including the
    data access notes for AI agents). `tools/hf_stage.py`

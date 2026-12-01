@@ -101,3 +101,13 @@ End to end, 1.2 frames/s within a 4-core quota (about 3.4 CPU-s per frame):
 a 150 s sequence (3000 frames) takes about 40 min. The world panel depends
 on the world (lights, shadows, triangles); `--world-every 2` halves it and
 `--preset medium` saves a third of the encoder time.
+
+## YouTube titles, descriptions and links
+
+`youtube_meta.py <camera variant root>` writes `videos.json`: per sequence, the
+video file name, a YouTube title and description (world, trajectory, carrier,
+GNSS availability, sensors, links). After uploading, fill in each `url` (and
+`playlist`): `tools/make_docs.py` then adds a video column to the sequence
+tables of `README.md`, `hf/README.md` and the world READMEs. Rerunning
+`youtube_meta.py` keeps the URLs. Upload the videos as unlisted, not private:
+private videos only play for invited accounts.

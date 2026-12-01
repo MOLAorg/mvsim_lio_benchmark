@@ -114,6 +114,7 @@ lines of the files you have).
 
 Every trajectory starts and ends with 3 s at rest (for IMU initialization).
 
+<!-- BEGIN sequences -->
 | sequence | carrier | duration | length | max speed | max yaw rate | max pitch / roll | z range |
 |---|---|---|---|---|---|---|---|
 | `apartment_building/dog_floors` | dog | 7:32 | 273 m | 1.4 m/s | 118 deg/s | 29 / 2 deg | 6.0 m |
@@ -146,6 +147,7 @@ Every trajectory starts and ends with 3 s at rest (for IMU initialization).
 | `urban_street/pedestrian` | handheld | 8:23 | 671 m | 1.5 m/s | 90 deg/s | 5 / 2 deg | 0.2 m |
 | `warehouse/aisles` | ugv | 3:38 | 410 m | 2.0 m/s | 82 deg/s | 0 / 0 deg | 0.0 m |
 | `warehouse/walk` | handheld | 3:20 | 260 m | 1.4 m/s | 88 deg/s | 1 / 2 deg | 0.1 m |
+<!-- END sequences -->
 
 The worlds: an apartment building and a stairwell building (stairs, identical floors), a
 university campus, a forest on hills, a multi-span greenhouse, an office floor (a long
