@@ -30,16 +30,18 @@ def gnss_phrase(path):
         return ''
     rows = [line.split() for line in path.read_text().splitlines() if not line.startswith('#')]
     q = [r[2] for r in rows if len(r) > 2]
-    fix = sum(x != 'outage' for x in q) / max(len(q), 1)
-    rtk = sum(x == 'rtk_fixed' for x in q) / max(len(q), 1)
+    share = {k: sum(x == k for x in q) / max(len(q), 1)
+             for k in ('rtk_fixed', 'rtk_float', 'single')}
+    fix = sum(share.values())
     if fix < 0.005:
         return 'no fix along the whole sequence (no open sky).'
+    if share['rtk_fixed'] > 0.995:
+        return 'RTK fixed along the whole sequence.'
+    names = {'rtk_fixed': 'RTK fixed', 'rtk_float': 'RTK float', 'single': 'single point'}
+    kinds = ', '.join(f'{names[k]} {100 * s:.0f}%' for k, s in share.items() if s >= 0.005)
     if fix > 0.995:
-        if rtk > 0.995:
-            return 'RTK fixed along the whole sequence.'
-        return f'a fix along the whole sequence, RTK fixed {100 * rtk:.0f}% of the time.'
-    rtk_text = f'RTK fixed {100 * rtk:.0f}%' if rtk >= 0.005 else 'never RTK fixed'
-    return f'a fix {100 * fix:.0f}% of the time ({rtk_text}), outages where the sky is hidden.'
+        return f'a fix along the whole sequence ({kinds}).'
+    return f'a fix {100 * fix:.0f}% of the time ({kinds}), outages where the sky is hidden.'
 
 
 def meta(data, world, traj, stats, sensors):
