@@ -126,6 +126,7 @@ class World:
     inst: int = 0  # instance id of the primitives being added
     n_instances: int = 0
     n_unlabeled: int = 0  # primitives added outside any semantic() context
+    transmission: float = 0.0  # share of the GNSS signal through the primitives being added
     sun: tuple = (45.0, 70.0)  # azimuth and elevation of the sun [deg]
     ambient: float = 0.4  # ambient light intensity
     lamps: list = field(default_factory=list)
@@ -143,6 +144,17 @@ class World:
             self.label = prev
 
     @contextmanager
+    def gnss_transmission(self, share):
+        """Primitives added inside let this share of the GNSS signal through
+        (0, the default: opaque), e.g. a plastic cover."""
+        prev = self.transmission
+        self.transmission = share
+        try:
+            yield
+        finally:
+            self.transmission = prev
+
+    @contextmanager
     def instance(self):
         """Primitives added inside share a new instance id."""
         prev = self.inst
@@ -154,11 +166,15 @@ class World:
             self.inst = prev
 
     def _tags(self):
-        """Semantic label tags of the primitive being added (none if unlabeled)."""
+        """Tags of the primitive being added: its semantic labels (none if
+        unlabeled) and GNSS transmission (none if opaque)."""
+        s = ''
+        if self.transmission > 0:
+            s = f'<gnss_transmission>{self.transmission:g}</gnss_transmission>'
         if self.label == 0:
             self.n_unlabeled += 1
-            return ''
-        s = f'<semantic_class>{self.label}</semantic_class>'
+            return s
+        s += f'<semantic_class>{self.label}</semantic_class>'
         if self.inst:
             s += f'<instance_id>{self.inst}</instance_id>'
         return s

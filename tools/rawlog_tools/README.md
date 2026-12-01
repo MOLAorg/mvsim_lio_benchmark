@@ -19,6 +19,14 @@ Small C++ tools for checking, maintaining and exporting the rawlogs.
   IMU and odometry data of the render it extends, when the two differ at the
   float rounding level (trajectories densified with different numerical
   libraries). Fails unless every object of `REF` was used.
+- `splice-streams REF.rawlog IN.rawlog OUT.rawlog LABEL...`: copies `IN`,
+  taking the observations of the sensors `LABEL...` from `REF`, another run
+  of the same sequence, e.g. the GNSS of a run with a newer model. `REF` must
+  have the same sensors (cheaper ones are fine: fewer LiDAR rays, smaller
+  images), as the order of the streams at equal stamps depends on all of
+  them; every other observation of `IN` must match one of `REF` (same class,
+  sensor label and stamp, in order). Splicing a sequence's own GNSS back
+  gives a byte-identical rawlog.
 
 - `rawlog-to-text [--no-points] IN.rawlog OUT_DIR [COMPRESS_CMD [EXT]]`:
   exports a rawlog to the plain-text tables of the Hub copy (`lidar.txt`,

@@ -1,4 +1,4 @@
-"""greenhouse: a 96 x 40 m multi-span greenhouse (5 spans of 8 m, gutters at
+"""greenhouse: a 96 x 40 m multi-span plastic greenhouse (5 spans of 8 m, gutters at
 4.5 m, gable roofs up to 5.8 m seen from inside), a post grid every 4 m,
 trusses, and long crop rows: porous tomato-like hedges in three spans and
 benches with pots in two. Repetitive along the 87 m aisles, where every
@@ -16,6 +16,7 @@ X0, X1 = -48.0, 48.0
 SPANS = [-16.0, -8.0, 0.0, 8.0, 16.0]  # span centers (y)
 HG, HR = 4.5, 5.8  # gutter and ridge heights
 CROP_X0, CROP_X1 = -43.0, 46.0
+GNSS_TRANSMISSION = 0.7  # of the plastic film of the walls and roofs
 
 SCREENSHOTS = [
     dict(point_to=(0, 0, 0), distance=90, azimuth=-65, elevation=45, fov=50, cut_z=4.4),
@@ -39,7 +40,7 @@ def lamps(w):
     of them are always on (no switching). No shadows: one open space. The
     panels on every second truss over the span centers glow; they are not
     lights. The roof blocks the sun (blocks always cast shadows), so the
-    ambient light stands in for the daylight through the glass."""
+    ambient light stands in for the daylight through the film."""
     for x in (-32.0, 0.0, 32.0):
         for y in (-10.0, 10.0):
             w.lamp(x, y, HG - 0.3, 80.0, 0.3, color='#ffd8a8')
@@ -56,8 +57,8 @@ def make_world():
         w.hplane(-60, 60, -30, 30, 0.0, color='#a09880')
         w.box(-46.0, 0.0, 0.0, 4.0, 40.0, 0.05, 0.0, '#c0c0c0')  # concrete main corridor
     gutters = [c - 4.0 for c in SPANS] + [SPANS[-1] + 4.0]
-    # Shell
-    with w.semantic('wall'):
+    # Shell: plastic film, which lets most of the GNSS signal through
+    with w.semantic('wall'), w.gnss_transmission(GNSS_TRANSMISSION):
         w.wall(X0, gutters[0], X1, gutters[0], 0.0, HG, 0.1, color='#d8e8e8')
         w.wall(X0, gutters[-1], X1, gutters[-1], 0.0, HG, 0.1, color='#d8e8e8')
         w.wall(X0, gutters[0], X0, gutters[-1], 0.0, HG, 0.1,
@@ -74,7 +75,7 @@ def make_world():
             w.box(x, 0.0, HG - 0.3, 0.08, gutters[-1] - gutters[0], 0.15, 0.0, '#b8b8b8',
                   plot=False)  # trusses
     # Gable roofs: per span, two inverted wedges whose sloped faces look down.
-    with w.semantic('ceiling'):
+    with w.semantic('ceiling'), w.gnss_transmission(GNSS_TRANSMISSION):
         for yc in SPANS:
             for yaw in (-math.pi / 2, math.pi / 2):
                 w.ramp(0.0, yc, HR, 4.0, X1 - X0, HR - HG, yaw=yaw, roll=math.pi,

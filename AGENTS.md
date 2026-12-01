@@ -15,6 +15,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    Every primitive gets a semantic class (`labels.py`) from a
    `with w.semantic(...)` context (props tag themselves, one instance per
    call); `build_worlds.py` prints UNLABELED if any primitive has none.
+   `with w.gnss_transmission(share)` marks covers that let GNSS through
+   (the greenhouse film: 0.7); needs MVSim with `<gnss_transmission>`.
 2. `tools/build_worlds.py` writes `world.xml` (with textures, see below),
    `terrain.png` (worlds with an elevation map), `trajectories/<t>.tum` (20 Hz
    knots, the canonical trajectory), `stats.json` and `trajectories.png`, and
@@ -52,7 +54,9 @@ generated data is NOT in git; on the machine where it was made it lives in
    sweeps at `gt_200hz.tum`) or maps implied by an estimated trajectory.
    `tools/make_banner.py` renders `docs/banner.{gif,mp4}` from such maps.
 6. `tools/rawlog_tools` (C++): `compare-rawlogs` (identical points of two
-   renders, label histogram), `set-imu-pose` (in-place IMU pose fix) and
+   renders, label histogram), `set-imu-pose` (in-place IMU pose fix),
+   `replace-streams`/`splice-streams` (streams of another run of a sequence,
+   e.g. new GNSS from a run with tiny images and few LiDAR rays) and
    `rawlog-to-euroc` (cameras and IMUs of a render to the EuRoC/ASL layout
    with Kalibr `camchain.yaml`/`imuN.yaml` from `<output>.gt.yaml`;
    `evaluation/vio/eval_vio.py` scores VIO estimates against its ground truth).
