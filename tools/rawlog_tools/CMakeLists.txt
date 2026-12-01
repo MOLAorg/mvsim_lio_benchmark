@@ -21,3 +21,6 @@ target_link_libraries(rawlog-to-text mrpt::mrpt_maps mrpt::mrpt_obs)
 
 add_executable(rawlog-to-euroc rawlog_to_euroc.cpp)
 target_link_libraries(rawlog-to-euroc mrpt::mrpt_maps mrpt::mrpt_obs)
+
+add_executable(replace-streams replace_streams.cpp)
+target_link_libraries(replace-streams mrpt::mrpt_maps mrpt::mrpt_obs)

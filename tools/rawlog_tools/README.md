@@ -13,6 +13,12 @@ Small C++ tools for checking, maintaining and exporting the rawlogs.
   observations of the files rendered before MRPT/mvsim#183 their mounting
   pose (`0.05 -0.03 0.45 0 0 0`); the result is byte-identical to a render
   with the fixed generator.
+- `replace-streams REF.rawlog IN.rawlog OUT.rawlog`: copies `IN`, taking
+  each observation that `REF` also has (same class, sensor label and stamp,
+  in order) from `REF`. It gives a render with extra sensors the exact LiDAR,
+  IMU and odometry data of the render it extends, when the two differ at the
+  float rounding level (trajectories densified with different numerical
+  libraries). Fails unless every object of `REF` was used.
 
 - `rawlog-to-text [--no-points] IN.rawlog OUT_DIR [COMPRESS_CMD [EXT]]`:
   exports a rawlog to the plain-text tables of the Hub copy (`lidar.txt`,
