@@ -118,10 +118,13 @@ def totals_block(descs, data):
     for f in sorted(data.glob('*/*/*.counts.json')):
         v = f.name[:-len('.counts.json')]
         c = json.loads(f.read_text())
-        acc = per.setdefault(v, {'rawlogs': 0, 'sweeps': 0, 'points': 0, 'imu': 0})
+        acc = per.setdefault(v, {'rawlogs': 0, 'sweeps': 0, 'points': 0, 'imu': 0,
+                                 'images': 0, 'gnss': 0})
         acc['rawlogs'] += 1
         for k in ('sweeps', 'points', 'imu'):
             acc[k] += c[k]
+        acc['images'] += sum(c.get('images', {}).values())
+        acc['gnss'] += sum(c.get('gnss', {}).values())
     order = [v for v in VARIANT_ORDER if v in per] + sorted(set(per) - set(VARIANT_ORDER))
     size = 0
     if (ROOT / 'MANIFEST.tsv').exists():
@@ -140,6 +143,12 @@ def totals_block(descs, data):
             f'| LiDAR sweeps | {fmt_count(sum(per[v]["sweeps"] for v in order))} |',
             f'| LiDAR points | {fmt_count(sum(per[v]["points"] for v in order))} |',
             f'| IMU samples | {fmt_count(sum(per[v]["imu"] for v in order))} |']
+        cams = [v for v in order if per[v]['images']]
+        if cams:
+            rows += [
+                f'| camera images | {fmt_count(sum(per[v]["images"] for v in cams))} '
+                f'({", ".join(f"`{v}`" for v in cams)}) |',
+                f'| GNSS epochs | {fmt_count(sum(per[v]["gnss"] for v in cams))} |']
     if size:
         rows.append(f'| data size | {human(size)} |')
     if per:
@@ -156,6 +165,9 @@ def totals_block(descs, data):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--manifest', action='store_true')
+    ap.add_argument('--rehash', action='store_true',
+                    help='with --manifest: hash every file (else files listed in the current '
+                         'MANIFEST.tsv with the same size keep their checksum)')
     ap.add_argument('--data', default='/mnt/datasets/mvsim_lio_benchmark')
     a = ap.parse_args()
     data = Path(a.data)
@@ -205,11 +217,22 @@ def main():
     readme = replace_block(readme, 'sequences', '\n'.join(rows))
 
     if a.manifest:
+        # .tar: camera images; .yaml and .txt: calibration, GNSS and IMU bias ground truth,
+        # renderer of the camera variant.
         files = sorted(p for p in data.glob('*/*/*') if p.is_file() and p.suffix in
-                       ('.rawlog', '.tum', '.log', '.json') and not p.relative_to(data).parts[0]
-                       .startswith('.'))
+                       ('.rawlog', '.tum', '.log', '.json', '.tar', '.yaml', '.txt')
+                       and not p.relative_to(data).parts[0].startswith('.'))
+        known = {}
+        if not a.rehash and (ROOT / 'MANIFEST.tsv').exists():
+            for line in (ROOT / 'MANIFEST.tsv').read_text().splitlines()[1:]:
+                path, size, h = line.split('\t')
+                known[(path, int(size))] = h
+
+        def file_hash(p):
+            return known.get((str(p.relative_to(data)), p.stat().st_size)) or sha256(p)
+
         with ThreadPoolExecutor(max_workers=16) as ex:
-            hashes = list(ex.map(sha256, files))
+            hashes = list(ex.map(file_hash, files))
         with open(ROOT / 'MANIFEST.tsv', 'w') as f:
             f.write('path\tbytes\tsha256\n')
             for p, h in zip(files, hashes):

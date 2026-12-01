@@ -38,7 +38,7 @@ def main():
     size = 0
     for line in (ROOT / 'MANIFEST.tsv').read_text().splitlines()[1:]:
         path, nbytes, _ = line.split('\t')
-        variant = Path(path).name.split('.')[0]
+        variant = Path(path).name.split('.')[0].removesuffix('_Images')  # <variant>_Images.tar
         shared = '-' not in variant
         if wanted and not shared and variant not in wanted:
             continue

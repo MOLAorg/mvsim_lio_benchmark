@@ -40,6 +40,11 @@ generated data is NOT in git; on the machine where it was made it lives in
    sensors have their own noise streams). It needs MVSim with gray cameras
    (MRPT/mvsim#203). `--pack-images` moves each render's `<variant>_Images/`
    into one tar; jobs set `LP_NUM_THREADS` for Mesa's software renderer.
+   Densified trajectories (`.work/*.dense.tum`) can differ in the last digit
+   between numpy versions, and then LiDAR and IMU differ at the rounding
+   level: render on another machine with the reference render's `.work`
+   files, or fix the result with `replace-streams` (`tools/rawlog_tools`);
+   check with `compare-rawlogs`.
 4. `tools/screenshot.py`, `tools/validate_mola.py`, `tools/make_docs.py`
    (README tables between `<!-- BEGIN/END x -->` markers, per-world READMEs,
    `MANIFEST.tsv`, `SHA256SUMS`). Do not edit generated tables by hand.
