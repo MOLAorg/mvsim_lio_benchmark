@@ -7,6 +7,10 @@ tags:
 - imu
 - lidar-inertial-odometry
 - lidar-odometry
+- visual-inertial-odometry
+- stereo
+- fisheye
+- gnss
 - slam
 - point-cloud
 - simulation
@@ -20,10 +24,10 @@ size_categories:
 viewer: false
 ---
 
-# MVSim-SLAM-Bench: a simulated LiDAR-inertial benchmark with exact ground truth
+# MVSim-SLAM-Bench: a simulated LiDAR, visual, inertial and GNSS benchmark with exact ground truth
 
-Formerly MVSim-LIO (old links redirect here). Stereo, fisheye and GNSS data along the same
-trajectories are coming with the release `v3.0`.
+Formerly MVSim-LIO (old links redirect here). Release `v3.0` adds stereo, fisheye and GNSS data
+along the same trajectories.
 
 Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 
@@ -34,8 +38,10 @@ Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 15 [MVSim](https://github.com/MRPT/mvsim) worlds and 30 predefined 6-DoF trajectories
 (20.1 km, 148 minutes) of five carriers (car, UGV, legged, hand-held, quadruped dog), rendered
 as MRPT `.rawlog` datasets: a rotating 3D LiDAR with per-point timestamps, a 200 Hz IMU and
-wheel odometry, with exact ground truth. Each trajectory is rendered with nine sensor variants
-(270 sequences, 272 GB).
+wheel odometry, with exact ground truth. Each trajectory is rendered with ten sensor variants
+(300 sequences, 453 GB); the tenth adds a gray stereo pair, a 190 deg fisheye camera
+and two GNSS receivers (532 thousand images), with the LiDAR and IMU data of the realistic
+OS1-32 variant.
 
 - **Exact ground truth**: the trajectory is the simulator's input (a C2 spline you can evaluate
   at any time), and the map is the world's analytic geometry. No GNSS/INS, total station or TLS
@@ -47,9 +53,14 @@ wheel odometry, with exact ground truth. Each trajectory is rendered with nine s
   oblique surfaces, mixed returns at depth edges), dropouts of weak returns at long range and
   grazing incidence, and per-beam calibration errors, with parameters drawn per sequence from
   ranges that bracket two real Ouster sensors; MEMS-grade IMU noise with bias random walk.
+- **Cameras and GNSS**: stereo (752x480) and fisheye (640x640) at 20 Hz with motion blur,
+  vignetting and noise, rendered from textured worlds; GNSS fixes whose quality and outages
+  follow the sky the antenna sees. Exact calibration, and the GNSS errors and IMU biases as
+  ground truth.
 - **Per-point semantic and instance labels**.
 
-Uses: evaluation of LiDAR and LiDAR-inertial odometry and SLAM, on scenes that range from well
+Uses: evaluation of LiDAR, LiDAR-inertial, visual-inertial, LiDAR-visual-inertial and GNSS-aided
+odometry and SLAM, on scenes that range from well
 constrained (streets, campus) to degenerate (tunnel, open field, greenhouse aisles), with
 controlled sensor noise and motion distortion; and training data for learning-based methods,
 with ground truth free of any error.
@@ -57,10 +68,14 @@ with ground truth free of any error.
 ## Download
 
 With the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) (`hf`); add
-`--revision v2.1` to pin this release:
+`--revision v3.0` to pin this release:
 
 ```bash
-# Everything but the plain-text copy (272 GB):
+# The cameras and GNSS of one sequence (rawlog, images, calibration, ground truth; 3.3 GB):
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio \
+  --include "office/spins/os1_32_cam-real-rolling*" --include "office/spins/gt_200hz.tum"
+
+# Everything but the plain-text copy (453 GB):
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio --exclude "text/*"
 
 # The plain-text copy of one variant, with its reader:
@@ -77,19 +92,20 @@ hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio -
 ```
 
 **For AI agents and scripts**: repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision
-`v2.1`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
+`v3.0`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
 and metadata file) and select files from it rather than listing the repository; `SHA256SUMS`
 checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 `<world>/<trajectory>/<variant>.{rawlog,gt.tum,lidar1.gt.tum,gen.log,counts.json}`,
 `<variant>.errors.json` (`real` variants), `<world>/<trajectory>/gt_200hz.tum`, and
 `text/<world>/<trajectory>/<variant>/` for the plain-text copy (Python and NumPy reader
-`text/mvsim_lio_text.py`).
+`text/mvsim_lio_text.py`). The camera variant `os1_32_cam-real-rolling` adds `os1_32_cam-real-rolling_Images.tar` and
+`os1_32_cam-real-rolling.{gt.yaml,camchain.yaml,imu0.yaml,gnss_rtk.gnss.txt,gnss_spp.gnss.txt,imu1.bias.txt,renderer.txt}`.
 
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v2.1")
-root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v2.1", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.0")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.0", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 
@@ -104,7 +120,8 @@ Size of each variant (all 30 sequences):
 | `os1_32-clean-rolling` | 22.1 GB | `vlp16-noisy-rolling` | 24.0 GB |
 | `os1_32-noisy-global` | 25.5 GB | `os1_64-noisy-rolling` | 50.6 GB |
 | `os1_32-noisy-rolling` | 25.9 GB | `os1_64-real-rolling` | 50.5 GB |
-| `os1_32-real-global` | 25.4 GB | `gt_200hz.tum` (shared) | 0.2 GB |
+| `os1_32-real-global` | 25.4 GB | `os1_32_cam-real-rolling` | 180.6 GB |
+| `gt_200hz.tum` (shared) | 0.2 GB | | |
 
 Each file's size and SHA-256 checksum are in `MANIFEST.tsv` and `SHA256SUMS`
 (`sha256sum -c SHA256SUMS` in the download directory; with a partial download, check only the
@@ -170,6 +187,7 @@ Files are named `<rig>-<noise>-<shutter>`:
 | `vlp16-noisy-rolling` | VLP-16 style | 2 cm | MEMS | rolling |
 | `os1_64-noisy-rolling` | OS1-64 style | 2 cm | MEMS | rolling |
 | `os1_64-real-rolling` | OS1-64 style | realistic error model | MEMS | rolling |
+| `os1_32_cam-real-rolling` | OS1-32 style, plus cameras and GNSS (below) | realistic error model | MEMS | rolling |
 
 The `real` variants are the closest to a real sensor and the intended default for
 benchmarking; the others isolate one factor at a time. The noise seed depends only on the
@@ -192,7 +210,8 @@ sequence, so the variants of a sequence are paired. The `os1_64` variants differ
   sensors, and stored next to each rawlog as `<variant>.errors.json`. The first release of the
   `real` variants (another error model, with a grazing-angle cutoff and random mixed pixels) is
   kept under the tag `v1.0`: `hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v1.0`.
-  This release is tagged `v2.1`: the rawlogs of `v2.0` plus the plain-text copy.
+  `v2.1` added the plain-text copy to the rawlogs of `v2.0`; `v3.0` adds the camera and GNSS
+  variant `os1_32_cam-real-rolling` (no other file changed).
 - **Global shutter**: the whole sweep is cast from the pose at the sweep start; every point has
   `t = 0`.
 - **Rolling shutter**: column `c` fires at `t = c * 0.1 / columns` s after the sweep start, from
@@ -219,6 +238,43 @@ Frames: all rotations between sensor frames are identity; `lidar1` is at (0, 0, 
 Conventions: world frame Z up, gravity 9.81 m/s^2 along -Z; meters, seconds, radians.
 Timestamps start at `t = 100 s` in every sequence. LiDAR observations are stamped at the sweep
 start; the per-point `t` is relative to that stamp. TUM files: `timestamp x y z qx qy qz qw`.
+
+## Cameras and GNSS
+
+The variant `os1_32_cam-real-rolling` (release `v3.0`) adds three cameras and two GNSS receivers to
+`os1_32-real-rolling`, along the same trajectories. Its LiDAR, IMU and odometry data are those of
+`os1_32-real-rolling`, byte for byte (the same error draws; the new sensors have their own noise
+streams), so that LiDAR, visual and GNSS methods run on the same data.
+
+| sensor | label | model | rate | pose in `base_link` |
+|---|---|---|---|---|
+| stereo, left | `cam0` | 752x480, radial-tangential distortion, fx 458.7 px | 20 Hz | (0.10, 0.055, 0.62) m |
+| stereo, right | `cam1` | 752x480, radial-tangential distortion, fx 457.6 px | 20 Hz | (0.10, -0.055, 0.62) m |
+| fisheye | `cam2` | 640x640, Kannala-Brandt, 190 deg image circle inscribed in the image | 20 Hz | (0.10, 0, 0.69) m |
+| RTK GNSS | `gnss_rtk` | dual-band RTK receiver (ZED-F9P class) | 10 Hz | (-0.10, -0.10, 0.90) m |
+| single-point GNSS | `gnss_spp` | single-frequency receiver (NEO-M8N class) | 5 Hz | (-0.10, 0.10, 0.90) m |
+
+- **Cameras**: forward looking (stereo baseline 0.11 m), global shutter, 8-bit gray (Rec. 709
+  luminance), rendered with OpenGL from the textured worlds (procedural textures, normal maps,
+  detail textures on terrain, road markings). Image formation: 5 ms exposure with motion blur
+  (up to 4 renders per image), vignetting, sRGB response and pixel noise of std 2 levels.
+  Intrinsics, distortion and extrinsics are exact (in `<variant>.gt.yaml`, and as Kalibr files).
+  All sensors share one clock.
+- **GNSS**: NMEA fixes (GGA) of the antenna, with an ENU covariance. The solution
+  quality follows the fraction of the sky above the elevation mask that the antenna sees (400
+  rays against the world): RTK fixed, float or single solutions for the RTK receiver (fractions
+  0.75, 0.5, 0.3), and single-point solutions of two accuracies for the other one (0.5, 0.25);
+  no solution below the last level, so there is no fix indoors or in the tunnel and the
+  quality drops near buildings and under trees. The plastic film of the greenhouse passes 70%
+  of the signal (mostly RTK float inside). Errors: white noise plus a time-correlated
+  (Gauss-Markov) term, of the level in effect. Every world has the same georeference (latitude
+  37.0, longitude -2.5, height 50 m at the world origin; x east, y north).
+- **Ground truth**: camera poses from `gt_200hz.tum` and the extrinsics; the GNSS error added to
+  every epoch, with the visible sky fraction (`<variant>.<receiver>.gnss.txt`); the IMU biases
+  (`<variant>.imu1.bias.txt`).
+- **Renderer**: 27 sequences were rendered on an NVIDIA GPU, the other 3 with Mesa's
+  software OpenGL (llvmpipe); `<variant>.renderer.txt` says which. Both draw the same scene; images differ
+  in rasterization details only.
 
 ## Semantic labels
 
@@ -253,10 +309,29 @@ Per sequence, under `<world>/<trajectory>/`:
 | `<variant>.gen.log` | generator command line and log |
 | `<variant>.errors.json` | `real` variants only: the drawn parameters of the LiDAR error model |
 | `gt_200hz.tum` | `base_link` ground truth at 200 Hz (the same for every variant) |
+| `<variant>_Images.tar` | `os1_32_cam-real-rolling` only: the camera images (8-bit gray PNG), one uncompressed tar per sequence. Extract it next to the rawlog (`tar -xf`): the rawlog refers to `<variant>_Images/<camera>_<index>.png` |
+| `<variant>.gt.yaml` | `os1_32_cam-real-rolling` only: every sensor's pose in `base_link`, camera intrinsics and distortion, rates and noise parameters, and the georeference |
+| `<variant>.camchain.yaml`, `<variant>.imu0.yaml` | `os1_32_cam-real-rolling` only: Kalibr calibration of `cam0` to `cam2` (intrinsics, distortion, `T_cam_imu` to `imu1`) and of the IMU (noise densities), as `rawlog-to-euroc` writes them |
+| `<variant>.<receiver>.gnss.txt` | `os1_32_cam-real-rolling` only: GNSS error ground truth per epoch: visible sky fraction, quality in effect or outage, and the ENU error added to the fix (total, correlated part, event offset) |
+| `<variant>.imu1.bias.txt` | `os1_32_cam-real-rolling` only: IMU bias ground truth (gyroscope and accelerometer) at every sample |
+| `<variant>.renderer.txt` | `os1_32_cam-real-rolling` only: the OpenGL renderer of its images |
 
 Some odometry systems stamp a scan at its mid-sweep time: compare against the ground truth at
 the estimate's own timestamps (e.g. interpolating `gt_200hz.tum`), not by nearest-stamp
 association with the 10 Hz files.
+
+Cameras: extract the images next to the rawlog, then export the cameras and the IMU to the
+EuRoC / ASL layout read by most visual-inertial methods (ORB-SLAM3, Basalt, OpenVINS, VINS-Fusion)
+with `rawlog-to-euroc` from [`tools/rawlog_tools`](https://github.com/MOLAorg/mvsim_lio_benchmark/tree/main/tools/rawlog_tools)
+(`mav0/camN/data/<t_ns>.png`, `mav0/imu0/data.csv`, the ground truth at `imu0`, and the Kalibr files):
+
+```bash
+cd office/spins && tar -xf os1_32_cam-real-rolling_Images.tar
+rawlog-to-euroc os1_32_cam-real-rolling.rawlog euroc_office_spins
+```
+
+GNSS fixes as text (`gnss_<receiver>.txt`: time, latitude, longitude, height, fix type, quality and
+reported ENU sigmas): `rawlog-to-text --no-points os1_32_cam-real-rolling.rawlog OUT_DIR`.
 
 Rawlogs can be read with [MRPT](https://github.com/MRPT/mrpt) (C++ or Python) and run directly
 with [MOLA](https://github.com/MOLAorg/mola) (`mola-lo-cli-rawlog`).
@@ -317,6 +392,8 @@ Stamps start at 100 s: play the bag with `ros2 bag play --clock` and run the nod
 - No glass, intensity, multi-echo or reflections. The error model is geometric (no material
   model).
 - The scenes are static.
+- Cameras: fixed exposure (no auto exposure), no lens flare, no rolling shutter, no
+  camera-IMU time offset. GNSS errors depend on the visible sky only (no multipath model).
 - The IMU has white noise and bias random walk, but no initial bias, scale factor or axis
   misalignment. All sensors share one clock.
 
