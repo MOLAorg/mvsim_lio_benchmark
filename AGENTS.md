@@ -65,7 +65,9 @@ generated data is NOT in git; on the machine where it was made it lives in
    Runners of GPL methods are kept out of this BSD repo: OpenVINS runs with
    `ov_euroc` (github.com/MOLAorg/ov_euroc, GPL-3.0: offline runner and
    `make_openvins_config.py`; dynamic initialization, since the sequences
-   start from rest too gently for the static one). `rawlog-to-text` also
+   start from rest too gently for the static one), and ORB-SLAM3 with
+   `orbslam3_euroc` (github.com/MOLAorg/orbslam3_euroc, GPL-3.0: ORB-SLAM3 patch,
+   settings generator from the Kalibr files and runner). `rawlog-to-text` also
    writes one `gnss_<label>.txt` per GNSS receiver (position, solution type,
    reported ENU sigmas) and skips the points with `--no-points`.
    `tools/video` makes the per-sequence YouTube videos of the camera renders
