@@ -52,7 +52,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    `MANIFEST.tsv`, `SHA256SUMS`). Do not edit generated tables by hand.
 5. `tools/map_export` (C++, `bench-map-export`): exact reference maps (clean
    sweeps at `gt_200hz.tum`) or maps implied by an estimated trajectory.
-   `tools/make_banner.py` renders `docs/banner.{gif,mp4}` from such maps.
+   `tools/make_banner.py` renders `docs/banner.{gif,mp4}` from such maps
+   and the cam0 images of the camera variant.
 6. `tools/rawlog_tools` (C++): `compare-rawlogs` (identical points of two
    renders, label histogram), `set-imu-pose` (in-place IMU pose fix),
    `replace-streams`/`splice-streams` (streams of another run of a sequence,
@@ -296,7 +297,9 @@ comparisons: fused, it bends the estimate (forest trail_loop global shutter
   it from the trajectory spline), never by nearest 10 Hz stamp.
 - Screenshots: `mvsim launch --headless` with a one-frame `<video_recording>`
   (PNG pattern) passed as the rig include. Indoor views use `cut_z` cutaways
-  (`World.to_xml(cut_z=...)`), which only affect the screenshot.
+  (`World.to_xml(cut_z=...)`), which only affect the screenshot. Render them
+  with the MVSim build used for the data: an older build draws blocks without
+  their textures, and says nothing.
 - Rendering a world in `mvsim launch` steps Box2D: thousands of blocks are
   fine because they are static.
 

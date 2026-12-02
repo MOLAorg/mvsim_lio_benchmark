@@ -31,9 +31,9 @@ along the same trajectories.
 
 Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 
-![Exact ground-truth maps and trajectories of six of the worlds](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/resolve/main/assets/banner.gif)
+![Exact ground-truth maps and trajectories of six of the worlds, with the camera view](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/resolve/main/assets/banner.gif)
 
-<sub>Exact maps (noise-free sweeps at the true poses) revealed along the ground-truth trajectory; inset: the MVSim world.</sub>
+<sub>Exact maps (noise-free sweeps at the true poses) revealed along the ground-truth trajectory, with the field of view of the left stereo camera at the sensor; right: that camera at the same instant, and the MVSim world.</sub>
 
 15 [MVSim](https://github.com/MRPT/mvsim) worlds and 30 predefined 6-DoF trajectories
 (20.1 km, 148 minutes) of five carriers (car, UGV, legged, hand-held, quadruped dog), rendered

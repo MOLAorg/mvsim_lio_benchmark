@@ -4,11 +4,13 @@ docs/banner.mp4).
 
 Each segment shows one world: the exact LiDAR map of one of its sequences is
 revealed as the sensor travels along its ground-truth trajectory, seen from a
-fixed camera, with MVSim's own rendering of the world as an inset. Points are
-colored by height, shaded with eye-dome lighting, and glow briefly when first
-seen. Everything runs on the CPU (numpy point splatting with a z-buffer). The
-camera is fixed within a segment so that consecutive frames differ only where
-new points appear, which keeps the GIF small.
+fixed camera, with the field of view of the left stereo camera drawn at the
+sensor. A column on the right shows that camera's image at the same instant
+and MVSim's own rendering of the world. Points are colored by height, shaded
+with eye-dome lighting, and glow briefly when first seen. Everything runs on
+the CPU (numpy point splatting with a z-buffer). The camera is fixed within a
+segment so that consecutive frames differ only where new points appear, and
+the camera image changes every CAM_EVERY frames, which keeps the GIF small.
 
 Inputs: one point-cloud map per segment, <maps>/<world>__<traj>.bin, made of
 little-endian float32 records (x, y, z, t_first): voxel centroids of the
@@ -21,13 +23,18 @@ published banner were made with tools/map_export (bench-map-export) as:
       --traj <data>/<world>/<traj>/gt_200hz.tum --out <maps>/<world>__<traj>.bin \
       --voxel 0.12 --every 2 --t-end <last time of the segment>
 
-Requirements: numpy, matplotlib (colormap, font), Pillow, ffmpeg.
+The camera images come from the camera variant, laid out as the dataset:
+<images>/<world>/<traj>/os1_32_cam-real-rolling_Images/ or its .tar (only the
+cam0 images of the frames shown are needed; a missing one repeats the last).
 
-Usage: tools/make_banner.py --maps <dir> [--out docs] [--work <frames dir>] [--fps 12]
-       [--only world,...]
+Requirements: numpy, matplotlib (colormap, font), Pillow, PyYAML, ffmpeg.
+
+Usage: tools/make_banner.py --maps <dir> --images <data root> [--out docs]
+       [--work <frames dir>] [--fps 12] [--only world,...]
 """
 import argparse
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -36,8 +43,17 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools' / 'video'))
+
+from make_video import VARIANT, ImageSource  # noqa: E402
 
 W, H = 960, 400
+TITLE_H = 44      # title bar
+TAG_H = 34        # bottom tag bar
+SIDE_W = 290      # right column with the camera image and the world rendering
+MAP_W = W - SIDE_W
+PANEL_X, PANEL_W = W - 274, 262
+ACCENT = (255, 64, 160)
 BG_TOP = np.array([11, 14, 20], float)
 BG_BOTTOM = np.array([24, 29, 40], float)
 FOV_DEG = 55.0
@@ -49,28 +65,37 @@ LIDAR_Z = 0.75  # LiDAR height above base_link
 # higher than this above the sensor: ceilings, upper floors, tree crowns).
 SEGMENTS = [
     dict(world='urban_street', traj='car_loops', label='urban street  |  car, 10 m/s',
-         t=(226.0, 268.0), elev=42.0, az=-120.0, zoom=1.25, cut=None),
+         t=(226.0, 268.0), elev=42.0, az=-120.0, zoom=0.92, cut=None),
     dict(world='parking_garage', traj='up_down', label='parking garage  |  car, ramps between levels',
-         t=(100.0, 272.0), elev=40.0, az=-70.0, zoom=1.2, cut=1.0),
+         t=(100.0, 272.0), elev=40.0, az=-70.0, zoom=1.0, cut=1.0),
     dict(world='forest', traj='trail_loop', label='forest  |  legged robot on slopes',
-         t=(100.0, 240.0), elev=45.0, az=30.0, zoom=1.1, cut=7.0),
+         t=(100.0, 240.0), elev=45.0, az=30.0, zoom=0.95, cut=7.0),
     dict(world='stair_course', traj='dog_course', label='stair course  |  quadruped, straight and spiral stairs',
-         t=(100.0, 261.0), elev=38.0, az=-120.0, zoom=1.25, cut=None),
+         t=(100.0, 261.0), elev=38.0, az=-120.0, zoom=1.05, cut=None),
     dict(world='warehouse', traj='aisles', label='warehouse  |  UGV between racks',
-         t=(100.0, 230.0), elev=50.0, az=-110.0, zoom=1.15, cut=6.5),
+         t=(100.0, 230.0), elev=50.0, az=-110.0, zoom=1.0, cut=6.5),
     dict(world='orchard', traj='rows', label='orchard  |  UGV along repetitive tree rows',
-         t=(100.0, 260.0), elev=45.0, az=-60.0, zoom=1.15, cut=None),
+         t=(100.0, 260.0), elev=45.0, az=-60.0, zoom=1.0, cut=None),
 ]
 
 MAP_S = 2.8       # map animation per segment
 HOLD_S = 0.4      # final map held still
 FADE_S = 0.17     # fade in / out between segments
-INSET_W = 230     # width of the MVSim screenshot inset [px]
+CAM_EVERY = 2     # banner frames per camera image
+# cam0 of the camera rig: 20 Hz, horizontal field of view from fx = 458.7 px
+# over 752 columns. Image i is taken at t0 + (i + 1) / 20, as in
+# tools/video/make_video.py (the first frame starts its exposure before t0).
+CAM_RATE = 20.0
+CAM_HFOV_DEG = 2 * np.degrees(np.arctan(376 / 458.7))
+WEDGE = 0.06      # length of the field-of-view wedge, relative to the camera distance
 
 
 def load_traj(world, traj):
     d = np.loadtxt(ROOT / 'worlds' / world / 'trajectories' / f'{traj}.tum', comments='#')
-    return d[:, 0], d[:, 1:4]
+    q = d[:, 4:8]
+    yaw = np.unwrap(np.arctan2(2 * (q[:, 3] * q[:, 2] + q[:, 0] * q[:, 1]),
+                               1 - 2 * (q[:, 1] ** 2 + q[:, 2] ** 2)))
+    return d[:, 0], d[:, 1:4], yaw
 
 
 def position_at(t, ts, ps):
@@ -89,23 +114,25 @@ def camera(target, dist, elev_deg, az_deg):
 
 
 def project(P, eye, R, f):
+    """Pinhole projection centered on the map area (left of the side column)."""
     X = (P - eye) @ R.T
     z = X[:, 2]
     with np.errstate(divide='ignore', invalid='ignore'):
-        u = W / 2 + f * X[:, 0] / z
-        v = H / 2 - f * X[:, 1] / z
+        u = MAP_W / 2 + f * X[:, 0] / z
+        v = (TITLE_H + H) / 2 - f * X[:, 1] / z
     return u, v, z
 
 
 def fit_distance(P, target, elev, az, f, margin=24, keep=0.97):
-    """Camera distance at which `keep` of the points project inside the frame."""
+    """Camera distance at which `keep` of the points project inside the map area."""
     rng = np.random.default_rng(0)
     Q = P[rng.choice(len(P), min(len(P), 30000), replace=False)]
     dist = 5.0
     while dist < 5000:
         eye, R = camera(target, dist, elev, az)
         u, v, z = project(Q, eye, R, f)
-        inside = (z > 0.5) & (u > margin) & (u < W - margin) & (v > margin + 30) & (v < H - margin)
+        inside = ((z > 0.5) & (u > margin) & (u < MAP_W - margin) & (v > TITLE_H + margin)
+                  & (v < H - margin))
         if inside.mean() >= keep:
             return dist
         dist *= 1.05
@@ -136,7 +163,7 @@ def render_map(P, col, glow, eye, R, f):
             zs.append(z[sel])
             idx.append(sel)
     us, vs, zs, idx = (np.concatenate(x) for x in (us, vs, zs, idx))
-    inside = (us >= 0) & (us < W) & (vs >= 0) & (vs < H)
+    inside = (us >= 0) & (us < MAP_W) & (vs >= 0) & (vs < H)
     us, vs, zs, idx = us[inside], vs[inside], zs[inside], idx[inside]
     pid = vs * W + us
     order = np.lexsort((zs, pid))
@@ -167,37 +194,82 @@ def render_map(P, col, glow, eye, R, f):
     return img
 
 
-def draw_overlay(img, label, trail_uv, pos_uv, inset, font, font_small):
+def panel_label(d, x, y, w, text, font):
+    d.rectangle([x, y, x + w - 1, y + 19], fill=(8, 10, 15, 200))
+    d.text((x + 6, y + 2), text, font=font, fill=(235, 240, 250, 255))
+
+
+def draw_overlay(img, label, trail_uv, pos_uv, wedge_uv, cam, world, font, font_small):
     im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im, 'RGBA')
     if len(trail_uv) > 1:
         d.line([tuple(p) for p in trail_uv], fill=(255, 255, 255, 215), width=2)
+    if wedge_uv is not None:
+        d.polygon([tuple(p) for p in wedge_uv], fill=ACCENT + (120,), outline=(255, 255, 255, 230))
     if pos_uv is not None:
         x, y = pos_uv
-        d.ellipse([x - 8, y - 8, x + 8, y + 8], outline=(255, 64, 160, 255), width=2)
+        d.ellipse([x - 8, y - 8, x + 8, y + 8], outline=ACCENT + (255,), width=2)
         d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(255, 255, 255, 255))
-    d.rectangle([0, 0, W, 44], fill=(8, 10, 15, 150))
-    d.rectangle([W - 470, H - 34, W, H], fill=(8, 10, 15, 150))
+    # Side column over the background (hides the trail beyond the map area):
+    im.paste(Image.fromarray(background()[TITLE_H:, MAP_W:].astype(np.uint8)), (MAP_W, TITLE_H))
+    d.rectangle([0, 0, W, TITLE_H], fill=(8, 10, 15, 150))
     d.text((18, 12), label, font=font, fill=(235, 240, 250, 255))
-    tag = 'MVSim LIO benchmark  |  exact ground truth: trajectory + map'
+    tag = 'MVSim-SLAM-Bench  |  exact ground truth: trajectory + map'
     tw = d.textlength(tag, font=font_small)
+    d.rectangle([W - tw - 32, H - TAG_H, W, H], fill=(8, 10, 15, 150))
     d.text((W - tw - 16, H - 26), tag, font=font_small, fill=(170, 180, 200, 255))
-    x0, y0 = 16, H - inset.height - 16
-    im.paste(inset, (x0, y0))
-    d.rectangle([x0 - 1, y0 - 1, x0 + inset.width, y0 + inset.height], outline=(120, 130, 150, 255))
-    d.text((x0 + 6, y0 + 4), 'MVSim world', font=font_small, fill=(20, 24, 32, 255))
+    y = TITLE_H + 10
+    if cam is not None:
+        im.paste(cam, (PANEL_X, y))
+        d.rectangle([PANEL_X - 2, y - 2, PANEL_X + cam.width + 1, y + cam.height + 1],
+                    outline=ACCENT + (255,), width=2)
+        panel_label(d, PANEL_X, y, cam.width, 'camera (stereo left)', font_small)
+        y += cam.height + 10
+    world = world.crop((0, 0, world.width, min(world.height, H - TAG_H - 10 - y)))
+    im.paste(world, (PANEL_X, y))
+    d.rectangle([PANEL_X - 1, y - 1, PANEL_X + world.width, y + world.height],
+                outline=(120, 130, 150, 255))
+    tw = d.textlength('MVSim world', font=font_small)
+    panel_label(d, PANEL_X, y, round(tw) + 12, 'MVSim world', font_small)
     return np.asarray(im, dtype=float)
 
 
-def screenshot_inset(world):
+def world_panel(world):
+    """MVSim's rendering of the world, cropped about its center to fit below the camera."""
     im = Image.open(ROOT / 'worlds' / world / 'screenshot.png').convert('RGB')
-    h = round(im.height * INSET_W / im.width)
-    return im.resize((INSET_W, h), Image.LANCZOS)
+    im = im.resize((PANEL_W, round(im.height * PANEL_W / im.width)), Image.LANCZOS)
+    h = H - TAG_H - 10 - (TITLE_H + 10 + round(480 * PANEL_W / 752) + 10)
+    top = max(0, (im.height - h) // 2)
+    return im.crop((0, top, PANEL_W, top + min(h, im.height)))
 
 
-def render_segment(seg, maps_dir, fps, frames_dir, start_index, font, font_small):
-    ts, ps = load_traj(seg['world'], seg['traj'])
+def camera_panel(images, t, t_start, cache):
+    """The cam0 image at time t, gray, scaled to the panel width."""
+    k = max(0, int(round((t - t_start) * CAM_RATE)) - 1)
+    if k not in cache:
+        im = images.load('cam0', k)
+        if im is None:
+            return cache.get('last')
+        im = im.convert('L').convert('RGB')
+        cache[k] = im.resize((PANEL_W, round(im.height * PANEL_W / im.width)), Image.LANCZOS)
+    cache['last'] = cache[k]
+    return cache[k]
+
+
+def wedge_points(p, yaw, length):
+    """Apex and far corners of the horizontal field of view of cam0 at p."""
+    corners = [p]
+    for s in (-1, 1):
+        a = yaw + s * np.radians(CAM_HFOV_DEG / 2)
+        corners.append(p + length * np.array([np.cos(a), np.sin(a), 0]))
+    return np.array(corners)
+
+
+def render_segment(seg, maps_dir, images_dir, fps, frames_dir, start_index, font, font_small):
+    ts, ps, yaws = load_traj(seg['world'], seg['traj'])
     ps = ps + [0, 0, LIDAR_Z]
+    images = ImageSource(images_dir / seg['world'] / seg['traj'], VARIANT)
+    cams = {}
     m = np.fromfile(maps_dir / f"{seg['world']}__{seg['traj']}.bin", dtype=np.float32)
     m = m.reshape(-1, 4).astype(np.float64)
     t0, t1 = seg['t']
@@ -208,7 +280,7 @@ def render_segment(seg, maps_dir, fps, frames_dir, start_index, font, font_small
     cmap = matplotlib.colormaps['turbo']
     base_col = cmap(0.12 + 0.86 * np.clip((P[:, 2] - lo) / max(hi - lo, 1e-3), 0, 1))[:, :3] * 255
     f = (W / 2) / np.tan(np.radians(FOV_DEG / 2))
-    inset = screenshot_inset(seg['world'])
+    world = world_panel(seg['world'])
     # Fixed camera, centered on the part of the trajectory shown:
     final = tf <= t1
     if seg['cut'] is not None:
@@ -235,9 +307,18 @@ def render_segment(seg, maps_dir, fps, frames_dir, start_index, font, font_small
         trail = np.array([position_at(x, ts, ps) for x in tt])
         u, v, z = project(trail, eye, R, f)
         trail_uv = np.stack([u, v], 1)[z > 0.5]
-        pu, pv, pz = project(position_at(t, ts, ps)[None], eye, R, f)
+        p = position_at(t, ts, ps)
+        pu, pv, pz = project(p[None], eye, R, f)
         pos_uv = (pu[0], pv[0]) if pz[0] > 0.5 else None
-        img = draw_overlay(img, seg['label'], trail_uv, pos_uv, inset, font, font_small)
+        wu, wv, wz = project(wedge_points(p, np.interp(t, ts, yaws), WEDGE * dist), eye, R, f)
+        wedge_uv = np.stack([wu, wv], 1) if (wz > 0.5).all() else None
+        # The camera image changes every CAM_EVERY frames (and is still in the hold):
+        jc = min(j, n_map - 1)
+        if jc < n_map - 1:
+            jc -= jc % CAM_EVERY
+        cam = camera_panel(images, t0 + (t1 - t0) * jc / (n_map - 1), ts[0], cams)
+        img = draw_overlay(img, seg['label'], trail_uv, pos_uv, wedge_uv, cam, world, font,
+                           font_small)
         if j < n_fade:
             img = img * (j + 1) / (n_fade + 1)
         if j >= n - n_fade:
@@ -250,8 +331,10 @@ def render_segment(seg, maps_dir, fps, frames_dir, start_index, font, font_small
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--maps', required=True)
+    ap.add_argument('--images', required=True, help='data root with the camera variant images')
     ap.add_argument('--out', default=str(ROOT / 'docs'))
-    ap.add_argument('--work', default='', help='directory for the frames (default: a temporary one)')
+    ap.add_argument('--work', default='',
+                    help='directory for the frames (default: a temporary one)')
     ap.add_argument('--fps', type=int, default=12)
     ap.add_argument('--gif-width', type=int, default=800)
     ap.add_argument('--only', default='', help='comma-separated worlds (for previews)')
@@ -274,7 +357,7 @@ def main():
     for seg in SEGMENTS:
         if a.only and seg['world'] not in a.only.split(','):
             continue
-        k = render_segment(seg, Path(a.maps), a.fps, frames, k, font, font_small)
+        k = render_segment(seg, Path(a.maps), Path(a.images), a.fps, frames, k, font, font_small)
         print(f"{seg['world']}: {k} frames so far", flush=True)
     pattern = str(frames / '%05d.png')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(a.fps), '-i', pattern,

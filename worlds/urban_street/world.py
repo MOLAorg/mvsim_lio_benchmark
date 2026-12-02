@@ -21,7 +21,7 @@ STREETS = (-150.0, -50.0, 50.0, 150.0)
 
 SCREENSHOTS = [
     dict(point_to=(0, 0, 0), distance=330, azimuth=-60, elevation=40, fov=50),
-    dict(point_to=(50, -10, 2), distance=45, azimuth=-150, elevation=18, fov=60),
+    dict(point_to=(50, 0, 3), distance=40, azimuth=-100, elevation=12, fov=60),
 ]
 
 

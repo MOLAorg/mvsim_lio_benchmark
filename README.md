@@ -23,9 +23,9 @@
   <a href="#how-to-regenerate">Regenerate</a>
 </p>
 
-<p align="center"><img src="docs/banner.gif" width="100%" alt="Exact ground-truth maps and trajectories of six of the worlds"></p>
+<p align="center"><img src="docs/banner.gif" width="100%" alt="Exact ground-truth maps and trajectories of six of the worlds, with the camera view"></p>
 
-<p align="center"><sub>Exact maps (noise-free sweeps at the true poses) revealed along the ground-truth trajectory; inset: the MVSim world. <a href="docs/banner.mp4">MP4 version</a>.</sub></p>
+<p align="center"><sub>Exact maps (noise-free sweeps at the true poses) revealed along the ground-truth trajectory, with the field of view of the left stereo camera at the sensor; right: that camera at the same instant, and the MVSim world. <a href="docs/banner.mp4">MP4 version</a>.</sub></p>
 
 A simulated LiDAR-inertial benchmark: 15 [MVSim](https://github.com/MRPT/mvsim)
 worlds, 30 predefined 6-DoF trajectories (20.1 km, 148 minutes) of five
@@ -687,7 +687,7 @@ tools/make_textures.py             # worlds/textures/*.png, normal maps (committ
 tools/build_worlds.py              # worlds/*/world.xml, terrain*.png, trajectories, plots
 tools/generate.py --jobs 5 --cores-per-job 8   # all sequences and the nine variants
 tools/screenshot.py                # worlds/*/screenshot*.png
-tools/make_banner.py --maps <dir>  # docs/banner.{gif,mp4} (maps from tools/map_export)
+tools/make_banner.py --maps <dir> --images <data>  # docs/banner.{gif,mp4} (maps from tools/map_export)
 tools/validate_mola.py --variant os1_32-noisy-rolling   # optional sanity check
 tools/make_docs.py --manifest      # README tables, MANIFEST.tsv, SHA256SUMS
 ```
