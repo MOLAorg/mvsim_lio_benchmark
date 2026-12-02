@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench"><img alt="Dataset on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MOLAorg%2FMVSim--SLAM--Bench-ffd21e"></a>
   <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/tree/v3.0"><img alt="Data release v3.0" src="https://img.shields.io/badge/data%20release-v3.0-2a78d6"></a>
-  <img alt="Size: 453 GB of rawlogs and images and 101 GB of plain text" src="https://img.shields.io/badge/size-453%20GB%20rawlog%20%2B%20101%20GB%20text-5e5d59">
+  <img alt="Size: 452 GB of rawlogs and images and 101 GB of plain text" src="https://img.shields.io/badge/size-452%20GB%20rawlog%20%2B%20101%20GB%20text-5e5d59">
   <a href="DATA_LICENSE.md"><img alt="Data license: CC BY 4.0" src="https://img.shields.io/badge/data-CC%20BY%204.0-1baf7a"></a>
   <a href="LICENSE"><img alt="Code license: BSD-3-Clause" src="https://img.shields.io/badge/code-BSD--3--Clause-1baf7a"></a>
   <a href="https://github.com/MRPT/mvsim"><img alt="Rendered with MVSim" src="https://img.shields.io/badge/rendered%20with-MVSim-eb6834"></a>
@@ -86,7 +86,7 @@ hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.0 --local
 # The cameras and GNSS of one sequence (rawlog, images, calibration, ground truth; 3.3 GB):
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.0 --local-dir mvsim_lio \
   --include "office/spins/os1_32_cam-real-rolling*" --include "office/spins/gt_200hz.tum"
-# Everything but the plain-text copy (453 GB):
+# Everything but the plain-text copy (452 GB):
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.0 --local-dir mvsim_lio --exclude "text/*"
 # The plain-text copy of one variant, with its NumPy-only reader (no MRPT or ROS needed):
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.0 --local-dir mvsim_lio \
@@ -127,12 +127,14 @@ root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revisi
 | worlds | 15 |
 | trajectories | 30, of 5 carriers (car, dog, handheld, legged, ugv) |
 | trajectory length | 20.1 km (2.46 h) per variant |
-| sensor variants | 9 |
-| rendered sequences | 270 (181 km, 22.2 h of sensor data) |
-| LiDAR sweeps | 798.02 thousand |
-| LiDAR points | 25.21 billion |
-| IMU samples | 15.96 million |
-| data size | 271.7 GB |
+| sensor variants | 10 |
+| rendered sequences | 300 (201 km, 24.6 h of sensor data) |
+| LiDAR sweeps | 886.69 thousand |
+| LiDAR points | 27.51 billion |
+| IMU samples | 17.73 million |
+| camera images | 531.78 thousand (`os1_32_cam-real-rolling`) |
+| GNSS epochs | 133.01 thousand |
+| data size | 452.3 GB |
 
 Per variant:
 
@@ -145,6 +147,7 @@ Per variant:
 | `os1_32-real-global` | 30 | 88,669 | 2.30 billion | 25,936 | 1,772,920 |
 | `os1_32-real-rolling` | 30 | 88,669 | 2.30 billion | 25,936 | 1,772,920 |
 | `vlp16-noisy-rolling` | 30 | 88,669 | 2.11 billion | 23,825 | 1,772,920 |
+| `os1_32_cam-real-rolling` | 30 | 88,669 | 2.30 billion | 25,936 | 1,772,920 |
 | `os1_64-noisy-rolling` | 30 | 88,669 | 4.63 billion | 52,249 | 1,772,920 |
 | `os1_64-real-rolling` | 30 | 88,669 | 4.60 billion | 51,891 | 1,772,920 |
 <!-- END totals -->
@@ -157,7 +160,7 @@ Per variant:
 | [apartment_building](worlds/apartment_building/README.md) | A newly built three-storey apartment building (20 x 14 m, 3.0 m floor to floor, 2.75 m ceilings) with a dog-leg stair (two flights of 9 steps, 16.7 cm risers, 28 cm treads, a half landing and a central wall) in a central core, and two empty apartments per floor (living room, corridor, two bedrooms, kitchen, bathroom): bare walls, floors, ceilings, door and window openings, no furniture. Stresses stairs for a legged robot, identical floors (vertical ambiguity), small bare rooms with short ranges and door transitions. | 44 x 34 m | `dog_floors` (dog, 7:32, 273 m)<br>`dog_stairs` (dog, 3:21, 121 m) |
 | [campus](worlds/campus/README.md) | A 500 x 400 m university campus on gently rolling ground (+-3 m): nine buildings (one with a courtyard, a 25 m tower), a central plaza with a fountain and benches, a tree-lined ring road with lamp posts, about 300 trees (most in a park), a car park, and a fenced sports field with goals and bleachers. Mixed structure and vegetation at large scale; long sequences with loops. | 500 x 400 m | `long_tour` (ugv, 15:13, 1796 m)<br>`ring_drive` (car, 6:19, 2792 m) |
 | [forest](worlds/forest/README.md) | 200 x 200 m of hilly woodland (+-5 m, slopes up to 25%) with about 1350 trees (porous sphere-cluster crowns, branches, some conifers), bushes and fallen logs. Two cleared trails. Stresses unstructured, vegetation-like clutter with few planar surfaces, plus pitch/roll on slopes. | 200 x 200 m | `trail_loop` (legged, 5:40, 425 m)<br>`crossing` (ugv, 2:17, 195 m) |
-| [greenhouse](worlds/greenhouse/README.md) | A 96 x 40 m multi-span greenhouse (5 spans of 8 m, gutters at 4.5 m, gable roofs up to 5.8 m seen from inside), a post grid every 4 m, trusses, and long crop rows: porous tomato-like hedges in three spans and benches with pots in two. Repetitive along the 87 m aisles, where every section looks the same; indoor with a sloped ceiling. | 110 x 52 m | `aisles` (ugv, 6:07, 414 m)<br>`walk` (handheld, 4:14, 265 m) |
+| [greenhouse](worlds/greenhouse/README.md) | A 96 x 40 m multi-span plastic greenhouse (5 spans of 8 m, gutters at 4.5 m, gable roofs up to 5.8 m seen from inside), a post grid every 4 m, trusses, and long crop rows: porous tomato-like hedges in three spans and benches with pots in two. Repetitive along the 87 m aisles, where every section looks the same; indoor with a sloped ceiling. | 110 x 52 m | `aisles` (ugv, 6:07, 414 m)<br>`walk` (handheld, 4:14, 265 m) |
 | [office](worlds/office/README.md) | One office floor, 60 x 30 m with a 2.8 m ceiling: a 50 m long, 2.2 m wide corridor, 16 rooms behind 1.2 m doors (desks with legs, chairs, shelves, a meeting room), an open lobby with columns, and windows to an outside with a few trees and cars. Stresses the long-corridor degeneracy, very short ranges in rooms, door transitions and fast in-place rotations. | 80 x 50 m | `walk` (handheld, 3:53, 226 m)<br>`spins` (ugv, 2:39, 120 m) |
 | [open_field](worlds/open_field/README.md) | 400 x 400 m of gently rolling grassland (+-4 m) with very few features: a dozen poles, a fence line, three lone trees, hay bales and a small shed. Stresses horizontal degeneracy: the ground constrains z, roll and pitch, but x, y and yaw rest on a handful of distant objects. | 400 x 400 m | `lap` (ugv, 6:33, 769 m)<br>`zigzag` (ugv, 4:42, 702 m) |
 | [orchard](worlds/orchard/README.md) | 23 rows x 31 fruit trees (5 m between rows, 4 m within a row) on a gently sloped field (3%; ~4% of the trees missing), with trellis posts, a perimeter farm track, a hedge, a fence, a shed and a water tank. Highly repetitive along and across the rows (aliasing); the LiDAR sees trunks under the crowns. | 170 x 150 m | `rows` (ugv, 7:53, 696 m)<br>`headland` (ugv, 3:41, 525 m) |
@@ -877,22 +880,22 @@ their sizes and SHA-256 checksums is in [MANIFEST.tsv](MANIFEST.tsv) and
 <!-- BEGIN manifest -->
 | world | rawlogs | files | size |
 |---|---|---|---|
-| apartment_building | 18 | 98 | 24.6 GB |
-| campus | 18 | 98 | 30.2 GB |
-| forest | 18 | 98 | 17.8 GB |
-| greenhouse | 18 | 98 | 23.9 GB |
-| office | 18 | 98 | 14.1 GB |
-| open_field | 18 | 98 | 12.9 GB |
-| orchard | 18 | 98 | 21.7 GB |
-| parking_garage | 18 | 98 | 13.2 GB |
-| parking_lot | 18 | 98 | 12.0 GB |
-| rough_terrain | 18 | 98 | 11.8 GB |
-| stair_course | 9 | 49 | 6.0 GB |
-| stairwell | 27 | 147 | 25.6 GB |
-| tunnel | 18 | 98 | 15.2 GB |
-| urban_street | 18 | 98 | 26.7 GB |
-| warehouse | 18 | 98 | 15.8 GB |
-| **total** | 270 | 1470 | **271.7 GB** |
+| apartment_building | 20 | 126 | 37.8 GB |
+| campus | 20 | 126 | 55.4 GB |
+| forest | 20 | 126 | 28.1 GB |
+| greenhouse | 20 | 126 | 37.2 GB |
+| office | 20 | 126 | 22.4 GB |
+| open_field | 20 | 126 | 25.6 GB |
+| orchard | 20 | 126 | 35.8 GB |
+| parking_garage | 20 | 126 | 21.5 GB |
+| parking_lot | 20 | 126 | 22.3 GB |
+| rough_terrain | 20 | 126 | 22.3 GB |
+| stair_course | 10 | 63 | 9.4 GB |
+| stairwell | 30 | 189 | 39.6 GB |
+| tunnel | 20 | 126 | 24.9 GB |
+| urban_street | 20 | 126 | 44.8 GB |
+| warehouse | 20 | 126 | 25.0 GB |
+| **total** | 300 | 1890 | **452.3 GB** |
 <!-- END manifest -->
 
 ## Limitations

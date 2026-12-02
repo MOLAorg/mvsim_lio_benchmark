@@ -2,7 +2,7 @@
 
 A 3 x 3 grid of city blocks (~370 x 370 m) with 16 m wide streets, raised sidewalks with curbs, buildings 8-45 m tall with facade relief, a courtyard block, a park block, parked cars, street trees, lamp posts, benches, bins, bus stops, sign posts and traffic lights. Well-constrained, structured scene; the car route revisits streets (loops).
 
-Extent of the plotted area: 370 x 370 m; 8015 ray-traced primitives.
+Extent of the plotted area: 370 x 370 m; 8335 ray-traced primitives.
 
 ![urban_street screenshot](screenshot.png)
 ![urban_street screenshot_1](screenshot_1.png)

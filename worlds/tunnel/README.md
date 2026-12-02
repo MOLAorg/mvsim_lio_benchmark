@@ -2,7 +2,7 @@
 
 A 735 m road tunnel (straight, a 300 m radius 45 deg bend, straight), 10 m wide and 6.5 m high with a stepped arch, raised walkways, lamps every 10 m, signs every 100 m, emergency niches every 150 m and jet fan pairs every 200 m, with portals and a turnaround area outside. The classic degenerate case: almost nothing constrains motion along the axis.
 
-Extent of the plotted area: 834 x 440 m; 2430 ray-traced primitives.
+Extent of the plotted area: 834 x 440 m; 3009 ray-traced primitives.
 
 ![tunnel screenshot](screenshot.png)
 ![tunnel screenshot_1](screenshot_1.png)

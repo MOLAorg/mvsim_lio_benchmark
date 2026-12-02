@@ -39,7 +39,7 @@ Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 (20.1 km, 148 minutes) of five carriers (car, UGV, legged, hand-held, quadruped dog), rendered
 as MRPT `.rawlog` datasets: a rotating 3D LiDAR with per-point timestamps, a 200 Hz IMU and
 wheel odometry, with exact ground truth. Each trajectory is rendered with ten sensor variants
-(300 sequences, 453 GB); the tenth adds a gray stereo pair, a 190 deg fisheye camera
+(300 sequences, 452 GB); the tenth adds a gray stereo pair, a 190 deg fisheye camera
 and two GNSS receivers (532 thousand images), with the LiDAR and IMU data of the realistic
 OS1-32 variant.
 
@@ -75,7 +75,7 @@ With the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/c
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio \
   --include "office/spins/os1_32_cam-real-rolling*" --include "office/spins/gt_200hz.tum"
 
-# Everything but the plain-text copy (453 GB):
+# Everything but the plain-text copy (452 GB):
 hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio --exclude "text/*"
 
 # The plain-text copy of one variant, with its reader:
