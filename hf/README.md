@@ -26,8 +26,8 @@ viewer: false
 
 # MVSim-SLAM-Bench: a simulated LiDAR, visual, inertial and GNSS benchmark with exact ground truth
 
-Formerly MVSim-LIO (old links redirect here). Release `v3.0` adds stereo, fisheye and GNSS data
-along the same trajectories.
+Formerly MVSim-LIO (old links redirect here). Release `v3.0` added stereo, fisheye and GNSS data
+along the same trajectories; `v3.1` fixes the camera images of two worlds.
 
 Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334).
 
@@ -68,7 +68,7 @@ with ground truth free of any error.
 ## Download
 
 With the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) (`hf`); add
-`--revision v3.0` to pin this release:
+`--revision v3.1` to pin this release:
 
 ```bash
 # The cameras and GNSS of one sequence (rawlog, images, calibration, ground truth; 3.3 GB):
@@ -92,7 +92,7 @@ hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio -
 ```
 
 **For AI agents and scripts**: repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision
-`v3.0`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
+`v3.1`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
 and metadata file) and select files from it rather than listing the repository; `SHA256SUMS`
 checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 `<world>/<trajectory>/<variant>.{rawlog,gt.tum,lidar1.gt.tum,gen.log,counts.json}`,
@@ -104,8 +104,8 @@ checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.0")
-root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.0", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.1")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.1", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 
@@ -120,7 +120,7 @@ Size of each variant (all 30 sequences):
 | `os1_32-clean-rolling` | 22.1 GB | `vlp16-noisy-rolling` | 24.0 GB |
 | `os1_32-noisy-global` | 25.5 GB | `os1_64-noisy-rolling` | 50.6 GB |
 | `os1_32-noisy-rolling` | 25.9 GB | `os1_64-real-rolling` | 50.5 GB |
-| `os1_32-real-global` | 25.4 GB | `os1_32_cam-real-rolling` | 180.6 GB |
+| `os1_32-real-global` | 25.4 GB | `os1_32_cam-real-rolling` | 180.7 GB |
 | `gt_200hz.tum` (shared) | 0.2 GB | | |
 
 Each file's size and SHA-256 checksum are in `MANIFEST.tsv` and `SHA256SUMS`
@@ -211,7 +211,9 @@ sequence, so the variants of a sequence are paired. The `os1_64` variants differ
   `real` variants (another error model, with a grazing-angle cutoff and random mixed pixels) is
   kept under the tag `v1.0`: `hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v1.0`.
   `v2.1` added the plain-text copy to the rawlogs of `v2.0`; `v3.0` adds the camera and GNSS
-  variant `os1_32_cam-real-rolling` (no other file changed).
+  variant `os1_32_cam-real-rolling` (no other file changed); `v3.1` redraws the camera images of the
+  five `apartment_building` and `stairwell` sequences, where the walls of the upper floors were drawn
+  without their doors and windows (their other data is unchanged).
 - **Global shutter**: the whole sweep is cast from the pose at the sweep start; every point has
   `t = 0`.
 - **Rolling shutter**: column `c` fires at `t = c * 0.1 / columns` s after the sweep start, from
@@ -241,10 +243,11 @@ start; the per-point `t` is relative to that stamp. TUM files: `timestamp x y z 
 
 ## Cameras and GNSS
 
-The variant `os1_32_cam-real-rolling` (release `v3.0`) adds three cameras and two GNSS receivers to
-`os1_32-real-rolling`, along the same trajectories. Its LiDAR, IMU and odometry data are those of
-`os1_32-real-rolling`, byte for byte (the same error draws; the new sensors have their own noise
-streams), so that LiDAR, visual and GNSS methods run on the same data.
+The variant `os1_32_cam-real-rolling` (release `v3.0`; `v3.1` redrew the images of two worlds)
+adds three cameras and two GNSS receivers to `os1_32-real-rolling`, along the same trajectories. Its
+LiDAR, IMU and odometry data are those of `os1_32-real-rolling`, byte for byte (the same error
+draws; the new sensors have their own noise streams), so that LiDAR, visual and GNSS methods run on
+the same data.
 
 | sensor | label | model | rate | pose in `base_link` |
 |---|---|---|---|---|

@@ -40,7 +40,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    those of `os1_32` (`ERROR_MODEL_RIG`), so `os1_32_cam-real-rolling` has the
    LiDAR and IMU data of `os1_32-real-rolling` byte for byte (checked: extra
    sensors have their own noise streams). It needs MVSim with gray cameras
-   (MRPT/mvsim#203). `--pack-images` moves each render's `<variant>_Images/`
+   (MRPT/mvsim#203) and, for walls above the ground, MRPT/mvsim#206 (older
+   builds draw those walls without their doors and windows). `--pack-images` moves each render's `<variant>_Images/`
    into one tar; jobs set `LP_NUM_THREADS` for Mesa's software renderer.
    Densified trajectories (`.work/*.dense.tum`) can differ in the last digit
    between numpy versions, and then LiDAR and IMU differ at the rounding
