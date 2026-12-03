@@ -14,7 +14,7 @@ PATH (see README: it must include the timestamp rounding fix).
 
 Usage: tools/generate.py [--jobs 5] [--cores-per-job 8] [--first-core 0]
                          [--worlds a,b] [--variants os1_32-noisy-rolling,...] [--force]
-                         [--labels] [--pack-images]
+                         [--labels] [--pack-images] [--draw K]
 
 Camera variants (rig os1_32_cam) also write <variant>_Images/ (PNG files the
 rawlog refers to; --pack-images moves them into <variant>_Images.tar), the
@@ -53,8 +53,12 @@ VARIANTS = ['os1_32-clean-global', 'os1_32-clean-rolling', 'os1_32-noisy-global'
 GEN = os.environ.get('MVSIM_LIO_DATASET_GEN', 'mvsim-dataset-gen')
 
 
-def seed_for(world, traj):
-    return zlib.crc32(f'{world}/{traj}'.encode()) & 0x7fffffff
+def seed_for(world, traj, draw=0):
+    """Noise RNG seed of a sequence. Draw 0 is the released one; other draws are
+    independent repetitions (new LiDAR and IMU noise, and, for the real level, new
+    error-model parameters)."""
+    key = f'{world}/{traj}' + (f'/draw{draw}' if draw else '')
+    return zlib.crc32(key.encode()) & 0x7fffffff
 
 
 # The "real" noise level: a realistic LiDAR error model, with its parameters drawn per
@@ -85,12 +89,12 @@ REAL_ERROR_RANGES = {
 ERROR_MODEL_RIG = {'os1_64': 'os1_32', 'os1_32_cam': 'os1_32'}
 
 
-def real_error_env(world, traj, rig):
+def real_error_env(world, traj, rig, draw=0):
     """Error model parameters of a "real" sequence, reproducible from its name."""
     rig = ERROR_MODEL_RIG.get(rig, rig)
-    r = random.Random(zlib.crc32(f'{world}/{traj}/{rig}'.encode()))
+    r = random.Random(zlib.crc32((f'{world}/{traj}/{rig}' + (f'/draw{draw}' if draw else '')).encode()))
     env = {k: f'{r.uniform(lo, hi):.6g}' for k, (lo, hi) in REAL_ERROR_RANGES.items()}
-    env['MVSIM_LIDAR_CALIB_SEED'] = str((seed_for(world, traj) ^ zlib.crc32(rig.encode())) & 0x7fffffff)
+    env['MVSIM_LIDAR_CALIB_SEED'] = str((seed_for(world, traj, draw) ^ zlib.crc32(rig.encode())) & 0x7fffffff)
     return env
 
 
@@ -145,7 +149,7 @@ def pack_images(odir, variant):
     shutil.rmtree(images)
 
 
-def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False, pack=False):
+def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False, pack=False, draw=0):
     rig, noise, shutter = variant.split('-')
     odir = out_dir / world / traj
     odir.mkdir(parents=True, exist_ok=True)
@@ -163,7 +167,7 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
     dense = work_dir / world / f'{traj}.dense.tum'
     cmd = ['taskset', '-c', cores, GEN, str(ROOT / 'worlds' / world / 'world.xml'),
            '--trajectory', str(dense), '--trajectory-format', 'tum', '-o', str(rawlog),
-           '--seed', str(seed_for(world, traj)), '--shutter', shutter]
+           '--seed', str(seed_for(world, traj, draw)), '--shutter', shutter]
     if noise == 'clean':
         cmd.append('--noiseless')
     if labels:
@@ -174,8 +178,11 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
     # (llvmpipe, if used) within the job's cores:
     env = dict(os.environ, MVSIM_LIO_RIG=str(ROOT / 'rigs' / f'{rig}.rig.xml'),
                TBB_NUM_THREADS=str(len(expand(cores))), LP_NUM_THREADS=str(len(expand(cores))))
-    if noise == 'real':
-        errors = real_error_env(world, traj, rig)
+    if noise in ('real', 'realnofp'):
+        errors = real_error_env(world, traj, rig, draw)
+        if noise == 'realnofp':
+            # Ablation (not released): the real level without the beam footprint term.
+            errors['MVSIM_LIDAR_BEAM_DIVERGENCE_DEG'] = '0'
         env.update(errors)
         (odir / f'{variant}.errors.json').write_text(json.dumps(errors, indent=1) + '\n')
     t0 = time.time()
@@ -215,6 +222,9 @@ def main():
     ap.add_argument('--trajs', default='', help='comma-separated trajectory names')
     ap.add_argument('--variants', default=','.join(VARIANTS))
     ap.add_argument('--force', action='store_true')
+    ap.add_argument('--draw', type=int, default=0,
+                    help='random draw: 0 is the released data; others repeat each sequence with '
+                         'new noise and, for the real level, new error-model parameters')
     ap.add_argument('--labels', action='store_true',
                     help='store the per-point "label" and "instance" fields (tools/mvsim_lio/labels.py)')
     ap.add_argument('--pack-images', action='store_true',
@@ -254,7 +264,7 @@ def main():
     def task(args):
         cores = pool.get()
         try:
-            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels, a.pack_images)
+            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels, a.pack_images, a.draw)
         finally:
             pool.put(cores)
         print(msg, flush=True)

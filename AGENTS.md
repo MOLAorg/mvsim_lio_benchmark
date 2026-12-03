@@ -26,6 +26,9 @@ generated data is NOT in git; on the machine where it was made it lives in
    (`densify.py`), then runs `mvsim-dataset-gen` per variant, choosing the
    sensor rig with `MVSIM_LIO_RIG=rigs/<rig>.rig.xml` (the world XML includes
    `$env{MVSIM_LIO_RIG}`). Seeds depend only on (world, trajectory).
+   `--draw K` (K > 0) renders independent repetitions with new seeds and new
+   `real` parameters (draw 0 is the release); `realnofp` is `real` without the
+   beam footprint (divergence 0). Both are for studies, not released.
    Noise levels: `clean`, `noisy` (2 cm Gaussian), `real` (the realistic
    LiDAR error model with the beam model and a detection range, parameters
    drawn per (world, trajectory, rig) from `REAL_ERROR_RANGES`, which bracket
