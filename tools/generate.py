@@ -181,8 +181,10 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
     if noise in ('real', 'realnofp'):
         errors = real_error_env(world, traj, rig, draw)
         if noise == 'realnofp':
-            # Ablation (not released): the real level without the beam footprint term.
+            # Ablation (not released): the real level without the beam footprint. Its
+            # depth-edge mixed returns come from the footprint's sub-rays, so they go too.
             errors['MVSIM_LIDAR_BEAM_DIVERGENCE_DEG'] = '0'
+            errors['MVSIM_LIDAR_ECHO_SEPARATION'] = '0'
         env.update(errors)
         (odir / f'{variant}.errors.json').write_text(json.dumps(errors, indent=1) + '\n')
     t0 = time.time()
