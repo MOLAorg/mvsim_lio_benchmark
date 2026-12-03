@@ -9,9 +9,9 @@ Extent of the plotted area: 64 x 54 m; 408 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `dog_course` | dog | 2:40 | 110 m | 1.5 m/s | 30 / 2 deg | 6.0 m | Robot dog: courtyard, straight flight up, spiral up to the platform, spiral and flight back down |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `dog_course` | dog | 2:40 | 110 m | 1.5 m/s | 30 / 2 deg | 6.0 m | Robot dog: courtyard, straight flight up, spiral up to the platform, spiral and flight back down | [video](https://youtu.be/whLs4hjWBhc) |
 
 Regenerate only this world:
 

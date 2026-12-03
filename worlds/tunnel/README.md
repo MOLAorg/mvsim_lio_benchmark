@@ -10,10 +10,10 @@ Extent of the plotted area: 834 x 440 m; 3009 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `car_through` | car | 2:28 | 1782 m | 15.0 m/s | 0 / 0 deg | 0.0 m | Car, 15 m/s, through the tunnel, turnaround, and back |
-| `ugv_inspection` | ugv | 5:28 | 798 m | 2.5 m/s | 0 / 0 deg | 0.0 m | UGV, 2.5 m/s, once through the tunnel near the right wall |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `car_through` | car | 2:28 | 1782 m | 15.0 m/s | 0 / 0 deg | 0.0 m | Car, 15 m/s, through the tunnel, turnaround, and back | [video](https://youtu.be/UewJ-Ie2i4g) |
+| `ugv_inspection` | ugv | 5:28 | 798 m | 2.5 m/s | 0 / 0 deg | 0.0 m | UGV, 2.5 m/s, once through the tunnel near the right wall | [video](https://youtu.be/Al5AnZ3vIsA) |
 
 Regenerate only this world:
 

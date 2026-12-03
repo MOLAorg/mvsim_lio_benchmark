@@ -8,10 +8,10 @@ Extent of the plotted area: 500 x 400 m; 11507 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `long_tour` | ugv | 15:13 | 1796 m | 2.0 m/s | 2 / 2 deg | 5.6 m | UGV, 2 m/s, plaza, park, buildings, sports field and the plaza again (loop closures) |
-| `ring_drive` | car | 6:19 | 2792 m | 8.0 m/s | 2 / 2 deg | 4.2 m | Car, 8 m/s, two laps of the ring road |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `long_tour` | ugv | 15:13 | 1796 m | 2.0 m/s | 2 / 2 deg | 5.6 m | UGV, 2 m/s, plaza, park, buildings, sports field and the plaza again (loop closures) | [video](https://youtu.be/wrBMtBB_zG0) |
+| `ring_drive` | car | 6:19 | 2792 m | 8.0 m/s | 2 / 2 deg | 4.2 m | Car, 8 m/s, two laps of the ring road | [video](https://youtu.be/jPuWgkfogf4) |
 
 Regenerate only this world:
 

@@ -8,10 +8,10 @@ Extent of the plotted area: 260 x 260 m; 638 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `hill_loop` | ugv | 6:58 | 623 m | 1.6 m/s | 22 / 19 deg | 14.1 m | UGV, 1.5 m/s, a loop over ridges and through a crater |
-| `traverse_fast` | ugv | 1:57 | 329 m | 3.2 m/s | 22 / 13 deg | 11.4 m | UGV, 3 m/s, diagonal traverse across the hills |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `hill_loop` | ugv | 6:58 | 623 m | 1.6 m/s | 22 / 19 deg | 14.1 m | UGV, 1.5 m/s, a loop over ridges and through a crater | [video](https://youtu.be/xP4i6IhtD0c) |
+| `traverse_fast` | ugv | 1:57 | 329 m | 3.2 m/s | 22 / 13 deg | 11.4 m | UGV, 3 m/s, diagonal traverse across the hills | [video](https://youtu.be/wOEiasbI4BM) |
 
 Regenerate only this world:
 

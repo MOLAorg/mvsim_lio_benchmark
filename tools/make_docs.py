@@ -71,6 +71,8 @@ def fmt_dur(s):
 
 def world_readme(d, videos):
     name = d['name']
+    # Only the worlds with videos get the video column.
+    videos = {k: v for k, v in videos.items() if k.startswith(name + '/')}
     shots = sorted((ROOT / 'worlds' / name).glob('screenshot*.png'))
     lines = [f'# {name}', '', d['doc'], '',
              f'Extent of the plotted area: {d["size"]}; {d["prims"]} ray-traced primitives.', '']

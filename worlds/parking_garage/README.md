@@ -9,10 +9,10 @@ Extent of the plotted area: 120 x 90 m; 1043 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `walk_down` | handheld | 4:01 | 315 m | 1.5 m/s | 10 / 2 deg | 6.5 m | Handheld rig from the roof down both ramps to the ground |
-| `up_down` | car | 2:51 | 565 m | 3.5 m/s | 9 / 0 deg | 6.4 m | Car, 3.5 m/s: ground lap, up two ramps, roof lap, back down |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `walk_down` | handheld | 4:01 | 315 m | 1.5 m/s | 10 / 2 deg | 6.5 m | Handheld rig from the roof down both ramps to the ground | [video](https://youtu.be/D7UQABc3fqo) |
+| `up_down` | car | 2:51 | 565 m | 3.5 m/s | 9 / 0 deg | 6.4 m | Car, 3.5 m/s: ground lap, up two ramps, roof lap, back down | [video](https://youtu.be/bgzKvcBuzO0) |
 
 Regenerate only this world:
 

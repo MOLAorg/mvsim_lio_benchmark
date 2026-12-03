@@ -9,10 +9,10 @@ Extent of the plotted area: 110 x 52 m; 16883 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `aisles` | ugv | 6:07 | 414 m | 1.2 m/s | 0 / 0 deg | 0.0 m | UGV, 1.2 m/s, down and back two 87 m aisles |
-| `walk` | handheld | 4:14 | 265 m | 1.2 m/s | 1 / 1 deg | 0.0 m | Handheld rig, partial walks along two other aisles |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `aisles` | ugv | 6:07 | 414 m | 1.2 m/s | 0 / 0 deg | 0.0 m | UGV, 1.2 m/s, down and back two 87 m aisles | [video](https://youtu.be/IPupT-H1a2w) |
+| `walk` | handheld | 4:14 | 265 m | 1.2 m/s | 1 / 1 deg | 0.0 m | Handheld rig, partial walks along two other aisles | [video](https://youtu.be/HK1BdJLspHE) |
 
 Regenerate only this world:
 

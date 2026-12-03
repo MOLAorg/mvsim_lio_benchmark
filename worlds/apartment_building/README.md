@@ -10,10 +10,10 @@ Extent of the plotted area: 44 x 34 m; 552 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `dog_floors` | dog | 7:32 | 273 m | 1.4 m/s | 29 / 2 deg | 6.0 m | Robot dog: from the street up both storeys, through the rooms of one apartment per floor, and back down |
-| `dog_stairs` | dog | 3:21 | 121 m | 1.6 m/s | 29 / 2 deg | 6.0 m | Robot dog: fast up and down the dog-leg stair, ground floor to top floor and back, twice |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `dog_floors` | dog | 7:32 | 273 m | 1.4 m/s | 29 / 2 deg | 6.0 m | Robot dog: from the street up both storeys, through the rooms of one apartment per floor, and back down | [video](https://youtu.be/piqnzBqCbOs) |
+| `dog_stairs` | dog | 3:21 | 121 m | 1.6 m/s | 29 / 2 deg | 6.0 m | Robot dog: fast up and down the dog-leg stair, ground floor to top floor and back, twice | [video](https://youtu.be/X_gtuQjRQOU) |
 
 Regenerate only this world:
 

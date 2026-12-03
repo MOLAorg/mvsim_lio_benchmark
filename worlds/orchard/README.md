@@ -8,10 +8,10 @@ Extent of the plotted area: 170 x 150 m; 21744 ray-traced primitives.
 
 ![trajectories](trajectories.png)
 
-| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description |
-|---|---|---|---|---|---|---|---|
-| `rows` | ugv | 7:53 | 696 m | 1.5 m/s | 3 / 3 deg | 4.5 m | UGV, 1.5 m/s, along five inter-row lanes with headland turns |
-| `headland` | ugv | 3:41 | 525 m | 2.5 m/s | 2 / 3 deg | 5.5 m | UGV, 2.5 m/s, one lap of the perimeter track |
+| trajectory | carrier | duration | length | max speed | max pitch / roll | z range | description | video |
+|---|---|---|---|---|---|---|---|---|
+| `rows` | ugv | 7:53 | 696 m | 1.5 m/s | 3 / 3 deg | 4.5 m | UGV, 1.5 m/s, along five inter-row lanes with headland turns | [video](https://youtu.be/MkuhTAE6evU) |
+| `headland` | ugv | 3:41 | 525 m | 2.5 m/s | 2 / 3 deg | 5.5 m | UGV, 2.5 m/s, one lap of the perimeter track | [video](https://youtu.be/5gNddshgdog) |
 
 Regenerate only this world:
 
