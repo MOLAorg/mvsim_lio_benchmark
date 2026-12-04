@@ -27,7 +27,8 @@ viewer: false
 # MVSim-SLAM-Bench: a simulated LiDAR, visual, inertial and GNSS benchmark with exact ground truth
 
 Formerly MVSim-LIO (old links redirect here). Release `v3.0` added stereo, fisheye and GNSS data
-along the same trajectories; `v3.1` fixes the camera images of two worlds.
+along the same trajectories; `v3.1` fixed the camera images of two worlds, and `v3.2` makes the
+stereo images follow the released lens model exactly. Only the latest release is hosted.
 
 Paper: [arXiv:2611.35334](https://arxiv.org/abs/2611.35334). Videos of the 30 sequences: [YouTube playlist](https://www.youtube.com/playlist?list=PLOGa9iu7vgXI).
 
@@ -68,7 +69,7 @@ with ground truth free of any error.
 ## Download
 
 With the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) (`hf`); add
-`--revision v3.1` to pin this release:
+`--revision v3.2` to pin this release:
 
 ```bash
 # The cameras and GNSS of one sequence (rawlog, images, calibration, ground truth; 3.3 GB):
@@ -92,7 +93,7 @@ hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --local-dir mvsim_lio -
 ```
 
 **For AI agents and scripts**: repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision
-`v3.1`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
+`v3.2`, public. Read `MANIFEST.tsv` first (`path`, `bytes`, `sha256` of every rawlog, ground truth
 and metadata file) and select files from it rather than listing the repository; `SHA256SUMS`
 checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 `<world>/<trajectory>/<variant>.{rawlog,gt.tum,lidar1.gt.tum,gen.log,counts.json}`,
@@ -104,8 +105,8 @@ checks a download (`sha256sum -c --ignore-missing SHA256SUMS`). Paths are
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.1")
-root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.1", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.2")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.2", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 
@@ -210,12 +211,12 @@ sequence, so the variants of a sequence are paired. The `os1_64` variants differ
   drops weak returns at long range and grazing incidence; per-ring elevation, azimuth and range
   biases. The parameters are drawn per sequence from ranges that bracket two real Ouster
   sensors, and stored next to each rawlog as `<variant>.errors.json`. The first release of the
-  `real` variants (another error model, with a grazing-angle cutoff and random mixed pixels) is
-  kept under the tag `v1.0`: `hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v1.0`.
-  `v2.1` added the plain-text copy to the rawlogs of `v2.0`; `v3.0` adds the camera and GNSS
-  variant `os1_32_cam-real-rolling` (no other file changed); `v3.1` redraws the camera images of the
+  `real` variants used another error model (a grazing-angle cutoff and random mixed pixels).
+  `v2.1` added the plain-text copy to the rawlogs of `v2.0`; `v3.0` added the camera and GNSS
+  variant `os1_32_cam-real-rolling` (no other file changed); `v3.1` redrew the camera images of the
   five `apartment_building` and `stairwell` sequences, where the walls of the upper floors were drawn
-  without their doors and windows (their other data is unchanged).
+  without their doors and windows; `v3.2` renders the stereo images of all 30 sequences again with the lens distortion of the renderer inverted to convergence (MRPT/mrpt#1533; before, they were up to 0.28 px off the released camera model at the image periphery) (no
+  other file changed). Only the latest release is hosted; earlier ones are not kept.
 - **Global shutter**: the whole sweep is cast from the pose at the sweep start; every point has
   `t = 0`.
 - **Rolling shutter**: column `c` fires at `t = c * 0.1 / columns` s after the sweep start, from
@@ -245,7 +246,7 @@ start; the per-point `t` is relative to that stamp. TUM files: `timestamp x y z 
 
 ## Cameras and GNSS
 
-The variant `os1_32_cam-real-rolling` (release `v3.0`; `v3.1` redrew the images of two worlds)
+The variant `os1_32_cam-real-rolling` (release `v3.0`; `v3.1` and `v3.2` redrew its images)
 adds three cameras and two GNSS receivers to `os1_32-real-rolling`, along the same trajectories. Its
 LiDAR, IMU and odometry data are those of `os1_32-real-rolling`, byte for byte (the same error
 draws; the new sensors have their own noise streams), so that LiDAR, visual and GNSS methods run on

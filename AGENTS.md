@@ -45,7 +45,9 @@ generated data is NOT in git; on the machine where it was made it lives in
    LiDAR and IMU data of `os1_32-real-rolling` byte for byte (checked: extra
    sensors have their own noise streams). It needs MVSim with gray cameras
    (MRPT/mvsim#203) and, for walls above the ground, MRPT/mvsim#206 (older
-   builds draw those walls without their doors and windows). `--pack-images` moves each render's `<variant>_Images/`
+   builds draw those walls without their doors and windows). Release `v3.2` rendered the
+   stereo images again with MRPT/mrpt#1533 on an NVIDIA GPU (`renderer.txt`); do not mix
+   renderers within a sequence. `--pack-images` moves each render's `<variant>_Images/`
    into one tar; jobs set `LP_NUM_THREADS` for Mesa's software renderer.
    Densified trajectories (`.work/*.dense.tum`) can differ in the last digit
    between numpy versions, and then LiDAR and IMU differ at the rounding
@@ -112,8 +114,8 @@ local experimental patches). `tools/env.sh` sources `~/ros2_ws/install`, or
 Data provenance (details in the README): the `real` variants (release v2,
 2026-11-21, approved by the owner) are renders of MVSim develop at 8a45b9e1
 (merge of MRPT/mvsim#185, the beam model and detection range; same tree as its
-head 513fbd7f), with the v2 `REAL_ERROR_RANGES`; the Hub keeps the first
-release under the tag `v1.0`. Every other published file is a render of MVSim
+head 513fbd7f), with the v2 `REAL_ERROR_RANGES`. The Hub hosts only the
+latest release (`v3.2`; older tags were deleted). Every other published file is a render of MVSim
 2.1.0 (develop at 1ffefda4) plus #182 and #183, with labels; develop at
 8a45b9e1 reproduces them byte for byte, as does `tools/generate.py` with the
 first build. Earlier

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench"><img alt="Dataset on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MOLAorg%2FMVSim--SLAM--Bench-ffd21e"></a>
-  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/tree/v3.1"><img alt="Data release v3.1" src="https://img.shields.io/badge/data%20release-v3.1-2a78d6"></a>
+  <a href="https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench/tree/v3.2"><img alt="Data release v3.2" src="https://img.shields.io/badge/data%20release-v3.2-2a78d6"></a>
   <img alt="Size: 452 GB of rawlogs and images and 101 GB of plain text" src="https://img.shields.io/badge/size-452%20GB%20rawlog%20%2B%20101%20GB%20text-5e5d59">
   <a href="DATA_LICENSE.md"><img alt="Data license: CC BY 4.0" src="https://img.shields.io/badge/data-CC%20BY%204.0-1baf7a"></a>
   <a href="LICENSE"><img alt="Code license: BSD-3-Clause" src="https://img.shields.io/badge/code-BSD--3--Clause-1baf7a"></a>
@@ -75,33 +75,33 @@ parameters are pinned in this repository, and the noise uses fixed seeds.
 
 > [!TIP]
 > The data is on the Hugging Face Hub: **[MOLAorg/MVSim-SLAM-Bench](https://huggingface.co/datasets/MOLAorg/MVSim-SLAM-Bench)**,
-> public, no account needed. Pin the release **`v3.1`** for reproducible results.
+> public, no account needed. Pin the release **`v3.2`** for reproducible results.
 
 With the `hf` CLI (`pip install -U huggingface_hub`):
 
 ```bash
 # One variant (realistic errors, OS1-32, rolling shutter) of all 30 sequences, with the 200 Hz ground truth (26 GB):
-hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.1 --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.2 --local-dir mvsim_lio \
   --include "*/*/os1_32-real-rolling.*" --include "*/*/gt_200hz.tum"
 # One sequence, all its variants (8.7 GB):
-hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.1 --local-dir mvsim_lio --include "office/spins/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.2 --local-dir mvsim_lio --include "office/spins/*"
 # The cameras and GNSS of one sequence (rawlog, images, calibration, ground truth; 3.3 GB):
-hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.1 --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.2 --local-dir mvsim_lio \
   --include "office/spins/os1_32_cam-real-rolling*" --include "office/spins/gt_200hz.tum"
 # Everything but the plain-text copy (452 GB):
-hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.1 --local-dir mvsim_lio --exclude "text/*"
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.2 --local-dir mvsim_lio --exclude "text/*"
 # The plain-text copy of one variant, with its NumPy-only reader (no MRPT or ROS needed):
-hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.1 --local-dir mvsim_lio \
+hf download MOLAorg/MVSim-SLAM-Bench --repo-type dataset --revision v3.2 --local-dir mvsim_lio \
   --include "text/*/*/os1_32-real-rolling/*" --include "text/*/*/gt_200hz.tum.xz" \
   --include "text/README.md" --include "text/mvsim_lio_text.py"
 # Check what you downloaded:
-hf download MOLAorg/MVSim-SLAM-Bench SHA256SUMS --repo-type dataset --revision v3.1 --local-dir mvsim_lio
+hf download MOLAorg/MVSim-SLAM-Bench SHA256SUMS --repo-type dataset --revision v3.2 --local-dir mvsim_lio
 (cd mvsim_lio && sha256sum -c --ignore-missing SHA256SUMS)
 ```
 
 ### For AI agents and scripts
 
-- Repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision `v3.1`; public, no token needed.
+- Repository `MOLAorg/MVSim-SLAM-Bench`, repo type `dataset`, revision `v3.2`; public, no token needed.
 - Read `MANIFEST.tsv` first (columns `path`, `bytes`, `sha256`; one row per rawlog, ground truth
   and metadata file) and select files from it rather than listing the repository.
 - Paths: `<world>/<trajectory>/<variant>.{rawlog,gt.tum,lidar1.gt.tum,gen.log,counts.json}`,
@@ -116,8 +116,8 @@ hf download MOLAorg/MVSim-SLAM-Bench SHA256SUMS --repo-type dataset --revision v
 ```python
 from huggingface_hub import hf_hub_download, snapshot_download
 
-manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.1")
-root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.1", local_dir="mvsim_lio",
+manifest = hf_hub_download("MOLAorg/MVSim-SLAM-Bench", "MANIFEST.tsv", repo_type="dataset", revision="v3.2")
+root = snapshot_download("MOLAorg/MVSim-SLAM-Bench", repo_type="dataset", revision="v3.2", local_dir="mvsim_lio",
                          allow_patterns=["office/spins/os1_32-real-rolling.*", "office/spins/gt_200hz.tum"])
 ```
 
@@ -410,7 +410,7 @@ the published data; the others are defined for
   | per-ring azimuth offset std | 0 to 0.04 deg |
   | per-ring range bias std | 0 to 0.01 m |
 
-  The first release (Hub tag `v1.0`) used another model for the `real`
+  The first release used another model for the `real`
   variants: no return beyond a maximum incidence angle (78 to 88 deg), the
   footprint spread `r * divergence * tan(incidence)` on every surface, and
   mixed returns drawn at random (probability 0.1 to 0.5) between neighbor
@@ -450,7 +450,7 @@ the published data; the others are defined for
 
 ### Cameras and GNSS
 
-The variant `os1_32_cam-real-rolling` (release `v3.0`; `v3.1` redrew the images of two worlds)
+The variant `os1_32_cam-real-rolling` (release `v3.0`; `v3.1` and `v3.2` redrew its images)
 adds three cameras and two GNSS receivers to `os1_32-real-rolling`, along the same trajectories. Its
 LiDAR, IMU and odometry data are those of `os1_32-real-rolling`, byte for byte (the same error
 draws; the new sensors have their own noise streams), so that LiDAR, visual and GNSS methods run on
@@ -706,12 +706,12 @@ MVSim build.
 The `real` variants (`os1_32-real-*`, `os1_64-real-rolling`) are the error
 model v2 renders of 2026-11-21: MVSim `develop` at 8a45b9e1 (the merge of
 MRPT/mvsim#185, beam model and detection range; rendered from its head
-513fbd7f, the same tree), with the v2 parameter ranges (Hub tag `v2.0`; `v2.1` adds the plain-text
-copy, same rawlogs); the first release's files are on the Hub under the tag `v1.0`. Every other
+513fbd7f, the same tree), with the v2 parameter ranges (release `v2.0`; `v2.1` added the plain-text
+copy, same rawlogs). Every other
 published file comes from one MVSim build: 2.1.0 (`develop` at 1ffefda4)
 plus MRPT/mvsim#182 (point labels) and #183 (IMU sensor pose).
 `tools/generate.py` with that build reproduces them byte for byte, and so
-does `develop` at 8a45b9e1. The camera variant `os1_32_cam-real-rolling` (Hub tag `v3.0`) was rendered on
+does `develop` at 8a45b9e1. The camera variant `os1_32_cam-real-rolling` (release `v3.0`) was rendered on
 2026-11-30 and 2026-12-01 with MVSim `develop` at 570499d9 (gray cameras, MRPT/mvsim#203) and MRPT
 `develop` at 38757787, from the worlds and rig of this repository at 15c2ceb; its LiDAR, IMU and
 odometry data equal those of `os1_32-real-rolling`, byte for byte. 17 sequences, whose
@@ -732,6 +732,15 @@ walls of the upper floors showed neither to the cameras, and the robot went thro
 where its LiDAR saw the doorway. They were rendered again with MVSim `develop` at bd239eb8 (the merge
 of MRPT/mvsim#206), which draws openings at their heights above the wall base, as the ray tracer
 always did; their LiDAR, IMU, odometry and GNSS data are unchanged.
+Release `v3.2` (2026-12-04) replaces the stereo images (`cam0`, `cam1`) of all 30 sequences. The
+renderer applied the lens distortion with an inverse that stopped after five iterations, so the
+images were up to 0.28 px off the released camera model at the image periphery. They were rendered
+again with MVSim `develop` at 26ad7c74 and MRPT at 38757787 plus MRPT/mrpt#1533 (the inverse
+iterated to convergence), on an NVIDIA GPU, with the release's seeds and parameters; the ground
+truth and image names were checked equal to the release. The three sequences whose v3.1 images
+came from Mesa's software renderer (`office/spins`, `rough_terrain/traverse_fast`,
+`stair_course/dog_course`) got all three cameras rendered again, so every image now comes from the
+same renderer. Every other file is unchanged. Only the latest release is hosted on the Hub.
 
 How the files got there:
 
