@@ -278,9 +278,8 @@ the same data.
 - **Ground truth**: camera poses from `gt_200hz.tum` and the extrinsics; the GNSS error added to
   every epoch, with the visible sky fraction (`<variant>.<receiver>.gnss.txt`); the IMU biases
   (`<variant>.imu1.bias.txt`).
-- **Renderer**: 27 sequences were rendered on an NVIDIA GPU, the other 3 with Mesa's
-  software OpenGL (llvmpipe); `<variant>.renderer.txt` says which. Both draw the same scene; images differ
-  in rasterization details only.
+- **Renderer**: every image was rendered on an NVIDIA GPU (`<variant>.renderer.txt`; before
+  release `v3.2`, three sequences came from Mesa's software OpenGL).
 
 ## Semantic labels
 
