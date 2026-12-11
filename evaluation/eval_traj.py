@@ -17,8 +17,13 @@ Metrics (translation of the reported frame, base_link unless stated):
              the poses at every LEN_STEP meters of the GT path (pose jitter does not
              count as distance)
   cpu_s      user + sys CPU time [s];  rt_factor = sequence duration / cpu_s
+With --rte-curve, also rte_<L> [%] and rre_<L> [deg/m] over the segment lengths RTE_CURVE_M.
 
-Usage: eval_traj.py --runs <dir> [--offsets offsets.json] [--frame-check] -o results.tsv
+The knots come from worlds/<w>/trajectories/<t>.tum, or with --gt-root from
+<dir>/<w>__<t>.tum (a test set whose ground truth is kept apart from this repository).
+
+Usage: eval_traj.py --runs <dir> [--offsets offsets.json] [--frame-check] [--gt-root <dir>]
+                    [--rte-curve] -o results.tsv
 """
 import argparse
 import json
@@ -38,15 +43,23 @@ BENCH = Path(__file__).resolve().parents[1]
 T_BASE_LIDAR = np.eye(4)
 T_BASE_LIDAR[2, 3] = 0.75
 LEN_STEP = 1.0  # [m] pose spacing for the path length ratio
+RTE_CURVE_M = (5, 10, 20, 50, 100, 200)  # [m] segment lengths of the RTE curve
+GT_ROOT = None  # folder of <world>__<traj>.tum knots; None: this repository's worlds/
 
 _splines = {}
 
 
-def gt_spline(world, traj):
-    key = (world, traj)
-    if key not in _splines:
-        _splines[key] = densify.spline(BENCH / 'worlds' / world / 'trajectories' / f'{traj}.tum')
-    return _splines[key]
+def knots_path(world, traj):
+    if GT_ROOT is not None:
+        return Path(GT_ROOT) / f'{world}__{traj}.tum'
+    return BENCH / 'worlds' / world / 'trajectories' / f'{traj}.tum'
+
+
+def gt_spline(world, traj, knots=None):
+    path = Path(knots) if knots is not None else knots_path(world, traj)
+    if path not in _splines:
+        _splines[path] = densify.spline(path)
+    return _splines[path]
 
 
 def to_T(p, q):
@@ -111,9 +124,11 @@ def rpe(G, E, dist, seg, step=1.0):
     return float(te.mean()), float(re.mean())
 
 
-def score(world, traj, est_path, offset=0.0, frame='base'):
+def score(world, traj, est_path, offset=0.0, frame='base', knots=None, curve=False):
+    """Metrics of one estimate. `knots` overrides the ground-truth knots file; `curve` adds
+    rte_curve and rre_curve, dicts keyed by the segment lengths of RTE_CURVE_M."""
     t, E = load_tum(est_path)
-    t0, pos, rot = gt_spline(world, traj)
+    t0, pos, rot = gt_spline(world, traj, knots)
     seq_dur = t0[-1] - t0[0]
     out = {'n_poses': int(len(t))}
     if len(t) < 10:
@@ -149,6 +164,10 @@ def score(world, traj, est_path, offset=0.0, frame='base'):
                              / max(dist[-1], 1e-9))
     out['rte10'], out['rre10'] = rpe(G, E, dist, 10.0)
     out['rte50'], _ = rpe(G, E, dist, 50.0)
+    if curve:
+        rel = {L: rpe(G, E, dist, float(L)) for L in RTE_CURVE_M}
+        out['rte_curve'] = {L: v[0] for L, v in rel.items()}
+        out['rre_curve'] = {L: v[1] for L, v in rel.items()}
     return out
 
 
@@ -183,8 +202,15 @@ def main():
     ap.add_argument('--offsets', default=str(Path(__file__).parent / 'offsets.json'))
     ap.add_argument('--frame-check', action='store_true',
                     help='also score against the LiDAR frame and print both')
+    ap.add_argument('--gt-root', help='folder of <world>__<traj>.tum ground-truth knots')
+    ap.add_argument('--rte-curve', action='store_true',
+                    help=f'add the RTE and RRE over {", ".join(map(str, RTE_CURVE_M))} m')
     ap.add_argument('-o', '--output', default='')
     a = ap.parse_args()
+    global GT_ROOT
+    GT_ROOT = a.gt_root
+    cols = COLS + ([f'rte_{L}' for L in RTE_CURVE_M] + [f'rre_{L}' for L in RTE_CURVE_M]
+                   if a.rte_curve else [])
     cfg = json.loads(Path(a.offsets).read_text()) if Path(a.offsets).exists() else {}
     rows = []
     # Every attempted job leaves a .time file; one without a trajectory is a
@@ -205,7 +231,12 @@ def main():
         world, traj = tum.parent.name.split('__')
         method = tum.stem
         c = cfg.get(method, {})
-        r = score(world, traj, tum, c.get('offset', 0.0), c.get('frame', 'base'))
+        r = score(world, traj, tum, c.get('offset', 0.0), c.get('frame', 'base'),
+                  curve=a.rte_curve)
+        if a.rte_curve:
+            for L in RTE_CURVE_M:
+                r[f'rte_{L}'] = r.get('rte_curve', {}).get(L, '')
+                r[f'rre_{L}'] = r.get('rre_curve', {}).get(L, '')
         if a.frame_check:
             other = 'lidar' if c.get('frame', 'base') == 'base' else 'base'
             r2 = score(world, traj, tum, c.get('offset', 0.0), other)
@@ -220,10 +251,10 @@ def main():
                  rt_factor=(t0[-1] - t0[0]) / cpu if cpu > 0 else np.nan,
                  exit=tm.get('exit', np.nan))
         rows.append(r)
-    lines = ['\t'.join(COLS)]
+    lines = ['\t'.join(cols)]
     for r in rows:
         vals = []
-        for k in COLS:
+        for k in cols:
             v = r.get(k, '')
             vals.append(f'{v:.6g}' if isinstance(v, float) else str(v))
         lines.append('\t'.join(vals))

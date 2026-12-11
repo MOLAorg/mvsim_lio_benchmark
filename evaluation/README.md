@@ -6,7 +6,8 @@ scored them, as used for the paper.
 | Script | Does |
 |---|---|
 | `run_lio.py` | Runs methods on variants and sequences: one job per (variant, sequence, method), single-threaded, pinned to one core, under a memory cap. Writes `<method>.tum`, `.log` and `.time` (wall, CPU time, max RSS). |
-| `eval_traj.py` | Scores trajectories against the exact ground truth (the generator's spline at each estimate's stamps): APE, RTE, drift, failures. |
+| `eval_traj.py` | Scores trajectories against the exact ground truth (the generator's spline at each estimate's stamps): APE, RTE, drift, failures. `--gt-root` reads the knots from another folder (a test set); `--rte-curve` adds the RTE and RRE over 5 to 200 m. |
+| `submission.py`, `check_submission.py`, `make_submission.py` | The checks the leaderboard server runs on an uploaded ZIP file, and the tools to pack and check one ([SUBMISSION.md](SUBMISSION.md)). Tests: `python3 -m pytest evaluation/tests`. |
 | `collect.py` | Runs `eval_traj.py` over a batch and gathers the metric tables. |
 | `make_maps.py`, `map_metrics.py` | Reference map (clean global-shutter sweeps at the true poses) and the map of each estimate; accuracy, completeness, F-score. Needs `tools/map_export`. |
 | `tuning.py` | The equal-budget tuning grid (`configs/tuning.json`) and the selection on the training sequences (`configs/tuned.json`). |

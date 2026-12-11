@@ -890,6 +890,8 @@ above alone.
 
 [`evaluation/`](evaluation/) holds the runner, the method configurations, the trajectory and map metrics, the tuning grid and the comparison of the LiDAR error model with real sensors used for the paper, and the commits of the method build.
 
+Results for the leaderboards at <https://benchmarks.mrpt.org>: [evaluation/SUBMISSION.md](evaluation/SUBMISSION.md) gives the file format, and `evaluation/make_submission.py` and `evaluation/check_submission.py` pack and check a submission with the server's own checks.
+
 ## Dataset manifest
 
 Generated data size per world (all variants). The full list of files with
