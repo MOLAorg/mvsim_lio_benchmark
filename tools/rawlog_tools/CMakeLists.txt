@@ -30,3 +30,6 @@ target_link_libraries(splice-streams mrpt::mrpt_maps mrpt::mrpt_obs)
 
 add_executable(drop-streams drop_streams.cpp)
 target_link_libraries(drop-streams mrpt::mrpt_maps mrpt::mrpt_obs)
+
+add_executable(rawlog-summary rawlog_summary.cpp)
+target_link_libraries(rawlog-summary mrpt::mrpt_maps mrpt::mrpt_obs)

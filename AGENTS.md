@@ -65,7 +65,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    renders, label histogram), `set-imu-pose` (in-place IMU pose fix),
    `replace-streams`/`splice-streams` (streams of another run of a sequence,
    e.g. new GNSS from a run with tiny images and few LiDAR rays) and
-   `drop-streams` (a copy without some sensors' observations) and
+   `drop-streams` (a copy without some sensors' observations),
+   `rawlog-summary` (streams, point fields, IMU slots, GNSS types as JSON) and
    `rawlog-to-euroc` (cameras and IMUs of a render to the EuRoC/ASL layout
    with Kalibr `camchain.yaml`/`imuN.yaml` from `<output>.gt.yaml`;
    `evaluation/vio/eval_vio.py` scores VIO estimates against its ground truth).
