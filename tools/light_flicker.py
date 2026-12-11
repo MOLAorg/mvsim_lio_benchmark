@@ -29,6 +29,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
+import build_worlds  # noqa: E402
 from build_worlds import load_world_module  # noqa: E402
 from mvsim_lio import densify  # noqa: E402
 from mvsim_lio.textures import TILE_DIR, Textures  # noqa: E402
@@ -75,7 +76,7 @@ def write_worlds(world, out, variants):
     """One world XML per {name: list of lamps}."""
     tx = Textures(world.name, prefix=str(ROOT / TILE_DIR))
     for f in (TEXTURE_FILE, NORMAL_FILE):
-        src = ROOT / 'worlds' / world.name / f
+        src = build_worlds.WORLDS / world.name / f
         if src.exists() and not (out / f).exists():
             (out / f).symlink_to(src)
     lamps = world.lamps
@@ -129,7 +130,7 @@ def active_sets(lamps, cam_pos):
 
 def plan(world, traj_name):
     """Without rendering: lamp switches along a whole trajectory, per 10 s."""
-    tdir = ROOT / 'worlds' / world.name / 'trajectories'
+    tdir = build_worlds.WORLDS / world.name / 'trajectories'
     t, pos, rot = densify.spline(tdir / f'{traj_name}.tum')
     ts = np.arange(t[0], t[-1], 0.05)
     cams = pos(ts) + rot(ts).apply(CAM_OFFSET)
@@ -151,7 +152,9 @@ def main():
     ap.add_argument('--out', default='/tmp/light_flicker')
     ap.add_argument('--cores', default='0-7')
     ap.add_argument('--keep', action='store_true', help='keep the rendered images')
+    ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/ (build_worlds.py --root)')
     a = ap.parse_args()
+    build_worlds.set_root(a.root)
 
     world = load_world_module(a.world).make_world()
     if a.plan:
@@ -161,7 +164,7 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     (out / 'rig.xml').write_text(RIG)
-    t, pos, rot = densify.spline(ROOT / 'worlds' / a.world / 'trajectories' / f'{a.traj}.tum')
+    t, pos, rot = densify.spline(build_worlds.WORLDS / a.world / 'trajectories' / f'{a.traj}.tum')
     ts = t[0] + a.t0 + 0.005 * np.arange(int(round(a.duration / 0.005)) + 1)
     write_tum(out / 'segment.tum', pos, rot, ts[ts <= t[-1]])
     lamps = list(world.lamps)

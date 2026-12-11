@@ -34,6 +34,12 @@ BODY = {'car': (0.95, 0.3, 1.6), 'ugv': (0.40, 0.1, 0.9), 'legged': (0.30, 0.1, 
         'handheld': (0.30, 0.3, 1.8), 'dog': (0.35, 0.15, 0.8)}
 
 
+def set_root(root):
+    """Worlds of another tree: root/worlds/<name>/world.py."""
+    global WORLDS
+    WORLDS = Path(root).resolve() / 'worlds'
+
+
 def load_world_module(name):
     path = WORLDS / name / 'world.py'
     spec = importlib.util.spec_from_file_location(f'world_{name}', path)
@@ -155,12 +161,11 @@ def build(name):
 
 
 def main():
-    global WORLDS
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/ to build')
     ap.add_argument('names', nargs='*')
     a = ap.parse_args()
-    WORLDS = Path(a.root).resolve() / 'worlds'
+    set_root(a.root)
     names = a.names or sorted(p.parent.name for p in WORLDS.glob('*/world.py'))
     for n in names:
         build(n)

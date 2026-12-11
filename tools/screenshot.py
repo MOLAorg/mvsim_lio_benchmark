@@ -8,8 +8,9 @@ point_to, distance, azimuth, elevation, fov, and optionally cut_z for a
 cutaway view without the roofs and ceilings above that height), or a
 default overview.
 
-Usage: tools/screenshot.py [world ...]
+Usage: tools/screenshot.py [--root DIR] [world ...]
 """
+import argparse
 import os
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
+import build_worlds  # noqa: E402
 from build_worlds import load_world_module  # noqa: E402
 from mvsim_lio.plot import save_small_png  # noqa: E402
 from mvsim_lio.textures import TILE_DIR, Textures  # noqa: E402
@@ -61,7 +63,13 @@ def render(world_xml, view, out_png, width=1280, height=800, world=None):
 
 
 def main():
-    names = sys.argv[1:] or sorted(p.parent.name for p in (ROOT / 'worlds').glob('*/world.xml'))
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/ (build_worlds.py --root)')
+    ap.add_argument('names', nargs='*')
+    a = ap.parse_args()
+    build_worlds.set_root(a.root)
+    worlds = build_worlds.WORLDS
+    names = a.names or sorted(p.parent.name for p in worlds.glob('*/world.xml'))
     for n in names:
         mod = load_world_module(n)
         views = getattr(mod, 'SCREENSHOTS', None)
@@ -71,8 +79,8 @@ def main():
             span = max(xmax - xmin, ymax - ymin)
             views = [dict(point_to=((xmin + xmax) / 2, (ymin + ymax) / 2, 0), distance=0.9 * span)]
         for i, v in enumerate(views):
-            out = ROOT / 'worlds' / n / ('screenshot.png' if i == 0 else f'screenshot_{i}.png')
-            render(ROOT / 'worlds' / n / 'world.xml', v, out, world=w)
+            out = worlds / n / ('screenshot.png' if i == 0 else f'screenshot_{i}.png')
+            render(worlds / n / 'world.xml', v, out, world=w)
             print(f'{n}: {out.name} {out.stat().st_size / 1024:.0f} KB')
 
 

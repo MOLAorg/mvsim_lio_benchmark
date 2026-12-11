@@ -4,9 +4,11 @@ angular velocity and specific force of the imu1 frame, computed independently
 from the same C2 spline the generator used, including the lever arm of the
 IMU mounting point.
 
-Usage: tools/check_imu.py <world> <traj> [variant]   (default os1_32-clean-global)
+Usage: tools/check_imu.py <world> <traj> [variant] [--data DIR] [--root DIR]
+       (default variant os1_32-clean-global)
 Needs rawlog-edit (MRPT) in PATH.
 """
+import argparse
 import subprocess
 import sys
 import tempfile
@@ -40,9 +42,15 @@ def expected(traj_tum, t, dt=1e-3):
 
 
 def main():
-    world, traj = sys.argv[1], sys.argv[2]
-    variant = sys.argv[3] if len(sys.argv) > 3 else 'os1_32-clean-global'
-    rawlog = DATA / world / traj / f'{variant}.rawlog'
+    ap = argparse.ArgumentParser()
+    ap.add_argument('world')
+    ap.add_argument('traj')
+    ap.add_argument('variant', nargs='?', default='os1_32-clean-global')
+    ap.add_argument('--data', default=str(DATA), help='generate.py --out of the render')
+    ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/')
+    a = ap.parse_args()
+    world, traj, variant = a.world, a.traj, a.variant
+    rawlog = Path(a.data) / world / traj / f'{variant}.rawlog'
     with tempfile.TemporaryDirectory() as td:
         link = Path(td) / 'seq.rawlog'
         link.symlink_to(rawlog)
@@ -52,7 +60,7 @@ def main():
     t = d[:, 0]
     acc = d[:, 1:4]
     gyr = d[:, [6, 5, 4]]  # file columns: WZ WY WX
-    w_exp, f_exp = expected(ROOT / 'worlds' / world / 'trajectories' / f'{traj}.tum', t)
+    w_exp, f_exp = expected(Path(a.root) / 'worlds' / world / 'trajectories' / f'{traj}.tum', t)
     ea = acc - f_exp
     ew = gyr - w_exp
     print(f'{world}/{traj}/{variant}: {len(t)} IMU samples')
