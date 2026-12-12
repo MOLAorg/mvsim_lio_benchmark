@@ -6,8 +6,12 @@ trajectory definition), trajectories/stats.json and the top-view plot
 trajectories.png. Also checks that no trajectory runs through an obstacle,
 and that the shared textures it references exist (tools/make_textures.py).
 
-Usage: tools/build_worlds.py [world_name ...]
+Usage: tools/build_worlds.py [--root DIR] [world_name ...]
+
+--root: build the worlds of another tree (DIR/worlds/<name>/world.py) with
+this repo's library; its worlds/textures must point to this repo's tiles.
 """
+import argparse
 import importlib.util
 import json
 import sys
@@ -18,6 +22,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
+WORLDS = ROOT / 'worlds'
 
 from mvsim_lio import textures  # noqa: E402
 from mvsim_lio import traj as T  # noqa: E402
@@ -29,8 +34,14 @@ BODY = {'car': (0.95, 0.3, 1.6), 'ugv': (0.40, 0.1, 0.9), 'legged': (0.30, 0.1, 
         'handheld': (0.30, 0.3, 1.8), 'dog': (0.35, 0.15, 0.8)}
 
 
+def set_root(root):
+    """Worlds of another tree: root/worlds/<name>/world.py."""
+    global WORLDS
+    WORLDS = Path(root).resolve() / 'worlds'
+
+
 def load_world_module(name):
-    path = ROOT / 'worlds' / name / 'world.py'
+    path = WORLDS / name / 'world.py'
     spec = importlib.util.spec_from_file_location(f'world_{name}', path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -95,7 +106,7 @@ def clearance(world, tr, platform):
 def build(name):
     mod = load_world_module(name)
     world = mod.make_world()
-    wdir = ROOT / 'worlds' / name
+    wdir = WORLDS / name
     tx = textures.Textures(world.name)
     (wdir / 'world.xml').write_text(world.to_xml(textures=tx))
     ter = world.terrain
@@ -150,7 +161,12 @@ def build(name):
 
 
 def main():
-    names = sys.argv[1:] or sorted(p.parent.name for p in (ROOT / 'worlds').glob('*/world.py'))
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/ to build')
+    ap.add_argument('names', nargs='*')
+    a = ap.parse_args()
+    set_root(a.root)
+    names = a.names or sorted(p.parent.name for p in WORLDS.glob('*/world.py'))
     for n in names:
         build(n)
 

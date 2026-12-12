@@ -65,6 +65,8 @@ generated data is NOT in git; on the machine where it was made it lives in
    renders, label histogram), `set-imu-pose` (in-place IMU pose fix),
    `replace-streams`/`splice-streams` (streams of another run of a sequence,
    e.g. new GNSS from a run with tiny images and few LiDAR rays) and
+   `drop-streams` (a copy without some sensors' observations),
+   `rawlog-summary` (streams, point fields, IMU slots, GNSS types as JSON) and
    `rawlog-to-euroc` (cameras and IMUs of a render to the EuRoC/ASL layout
    with Kalibr `camchain.yaml`/`imuN.yaml` from `<output>.gt.yaml`;
    `evaluation/vio/eval_vio.py` scores VIO estimates against its ground truth).
@@ -96,6 +98,15 @@ generated data is NOT in git; on the machine where it was made it lives in
    humble, jazzy, lyrical and rolling). The README and the card show `apt install` first and
    a collapsed source-build block: remove that block once `ros-<distro>-rawlog2rosbag` is in
    the apt repositories (expected by 2027-01).
+
+Worlds of another tree (a private test set): `build_worlds.py`, `generate.py`,
+`screenshot.py`, `light_flicker.py` and `check_imu.py` take `--root DIR` (its
+`worlds/textures` must link to this repo's tiles). With `MVSIM_LIO_SEED_SALT`
+set, `generate.py` salts the seeds and the `real` draws and passes the generator
+a per-sequence noise key (`--noise-key-file`, needs MVSim with that option),
+so that the noise cannot be found by trying the 32-bit seeds;
+`--drop-labels odom` removes a stream after rendering (`drop-streams`). Unset,
+everything is as before.
 
 Changing a world or trajectory invalidates its data: regenerate with
 `tools/generate.py --worlds <w> --trajs <t> --force` (a sequence whose rawlog

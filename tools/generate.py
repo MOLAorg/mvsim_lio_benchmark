@@ -14,7 +14,15 @@ PATH (see README: it must include the timestamp rounding fix).
 
 Usage: tools/generate.py [--jobs 5] [--cores-per-job 8] [--first-core 0]
                          [--worlds a,b] [--variants os1_32-noisy-rolling,...] [--force]
-                         [--labels] [--pack-images] [--draw K]
+                         [--labels] [--pack-images] [--draw K] [--root DIR]
+                         [--drop-labels odom,...]
+
+--root renders the worlds of another tree (DIR/worlds/<w>, built with
+build_worlds.py --root) with this repo's rigs. With MVSIM_LIO_SEED_SALT set
+(a secret string), the seeds and the "real" error-model draws mix in the salt,
+and the generator gets a per-sequence noise key derived from it
+(--noise-key-file), so that the noise cannot be reproduced from the sequence
+name or found by searching the 32-bit seed space. Unset, nothing changes.
 
 Camera variants (rig os1_32_cam) also write <variant>_Images/ (PNG files the
 rawlog refers to; --pack-images moves them into <variant>_Images.tar), the
@@ -22,6 +30,7 @@ GNSS epochs <variant>.<receiver>.gnss.txt and <variant>.gt.yaml (sensor
 calibration and ground truth).
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -29,6 +38,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -39,6 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from mvsim_lio import densify, traffic  # noqa: E402
+WORLDS = ROOT / 'worlds'
 from mvsim_lio.labels import OUTLIER  # noqa: E402
 
 # Default variant set: all six (noise x shutter) combinations for the main
@@ -52,13 +63,28 @@ VARIANTS = ['os1_32-clean-global', 'os1_32-clean-rolling', 'os1_32-noisy-global'
 # The generator: the one in PATH, or another build (MVSIM_LIO_DATASET_GEN).
 GEN = os.environ.get('MVSIM_LIO_DATASET_GEN', 'mvsim-dataset-gen')
 
+# Secret salt of a hidden test set (empty: the public data).
+SALT = os.environ.get('MVSIM_LIO_SEED_SALT', '')
+
+
+def _salted(key):
+    return f'{SALT}/{key}' if SALT else key
+
 
 def seed_for(world, traj, draw=0):
     """Noise RNG seed of a sequence. Draw 0 is the released one; other draws are
     independent repetitions (new LiDAR and IMU noise, and, for the real level, new
     error-model parameters)."""
     key = f'{world}/{traj}' + (f'/draw{draw}' if draw else '')
-    return zlib.crc32(key.encode()) & 0x7fffffff
+    return zlib.crc32(_salted(key).encode()) & 0x7fffffff
+
+
+def noise_key(world, traj, draw=0):
+    """256-bit noise key of a salted sequence (hex), or None without a salt."""
+    if not SALT:
+        return None
+    key = f'noise-key/{world}/{traj}' + (f'/draw{draw}' if draw else '')
+    return hashlib.sha256(_salted(key).encode()).hexdigest()
 
 
 # The "real" noise level: a realistic LiDAR error model, with its parameters drawn per
@@ -92,7 +118,9 @@ ERROR_MODEL_RIG = {'os1_64': 'os1_32', 'os1_32_cam': 'os1_32'}
 def real_error_env(world, traj, rig, draw=0):
     """Error model parameters of a "real" sequence, reproducible from its name."""
     rig = ERROR_MODEL_RIG.get(rig, rig)
-    r = random.Random(zlib.crc32((f'{world}/{traj}/{rig}' + (f'/draw{draw}' if draw else '')).encode()))
+    key = f'{world}/{traj}/{rig}' + (f'/draw{draw}' if draw else '')
+    # Salted: seeded with the whole string (random.Random hashes it with SHA-512).
+    r = random.Random(_salted(key)) if SALT else random.Random(zlib.crc32(key.encode()))
     env = {k: f'{r.uniform(lo, hi):.6g}' for k, (lo, hi) in REAL_ERROR_RANGES.items()}
     env['MVSIM_LIDAR_CALIB_SEED'] = str((seed_for(world, traj, draw) ^ zlib.crc32(rig.encode())) & 0x7fffffff)
     return env
@@ -101,7 +129,7 @@ def real_error_env(world, traj, rig, draw=0):
 def list_sequences(worlds):
     out = []
     for w in worlds:
-        for t in sorted((ROOT / 'worlds' / w / 'trajectories').glob('*.tum')):
+        for t in sorted((WORLDS / w / 'trajectories').glob('*.tum')):
             out.append((w, t.stem))
     return out
 
@@ -111,7 +139,7 @@ _WORLD_MODULES = {}
 
 def world_module(world):
     if world not in _WORLD_MODULES:
-        spec = importlib.util.spec_from_file_location(f'world_{world}', ROOT / 'worlds' / world / 'world.py')
+        spec = importlib.util.spec_from_file_location(f'world_{world}', WORLDS / world / 'world.py')
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         _WORLD_MODULES[world] = mod
@@ -124,7 +152,7 @@ def moving_block_args(world, traj, work_dir):
     fn = getattr(world_module(world), 'moving_blocks', None)
     if fn is None:
         return []
-    t, p, _ = densify.load_tum(ROOT / 'worlds' / world / 'trajectories' / f'{traj}.tum')
+    t, p, _ = densify.load_tum(WORLDS / world / 'trajectories' / f'{traj}.tum')
     tracks = fn(traj, t, p[:, 0])
     if not tracks:
         return []
@@ -149,7 +177,27 @@ def pack_images(odir, variant):
     shutil.rmtree(images)
 
 
-def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False, pack=False, draw=0):
+def drop_labels(odir, variant, labels):
+    """Removes the observations of the sensors `labels` from a render's rawlog
+    (rawlog_tools drop-streams; every other object is copied unchanged), once:
+    the generator log records it."""
+    log = odir / f'{variant}.gen.log'
+    mark = f'# dropped labels: {",".join(labels)}'
+    if not labels or mark in log.read_text():
+        return
+    tool = shutil.which('drop-streams') or str(ROOT / 'build' / 'rawlog_tools' / 'drop-streams')
+    rawlog = odir / f'{variant}.rawlog'
+    tmp = rawlog.with_suffix('.rawlog.tmp')
+    r = subprocess.run([tool, str(rawlog), str(tmp)] + labels, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f'{rawlog}: drop-streams failed: {r.stdout}{r.stderr}')
+    tmp.rename(rawlog)
+    with open(log, 'a') as f:
+        f.write(f'{r.stdout}{mark}\n')
+
+
+def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False, pack=False, draw=0,
+            drop=()):
     rig, noise, shutter = variant.split('-')
     odir = out_dir / world / traj
     odir.mkdir(parents=True, exist_ok=True)
@@ -161,11 +209,12 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
     complete = rawlog.exists() and gt.exists() and (
         not log.exists() or 'Wrote vehicle ground truth' in log.read_text())
     if complete and not force:
+        drop_labels(odir, variant, drop)
         if pack:
             pack_images(odir, variant)
         return f'{world}/{traj}/{variant}: exists, skipped'
     dense = work_dir / world / f'{traj}.dense.tum'
-    cmd = ['taskset', '-c', cores, GEN, str(ROOT / 'worlds' / world / 'world.xml'),
+    cmd = ['taskset', '-c', cores, GEN, str(WORLDS / world / 'world.xml'),
            '--trajectory', str(dense), '--trajectory-format', 'tum', '-o', str(rawlog),
            '--seed', str(seed_for(world, traj, draw)), '--shutter', shutter]
     if noise == 'clean':
@@ -174,6 +223,14 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
         # Per-point semantic and instance labels; mixed returns are outliers.
         cmd += ['--labels', '--mixed-return-label', str(OUTLIER)]
     cmd += moving_block_args(world, traj, work_dir)
+    key = noise_key(world, traj, draw)
+    key_dir = tempfile.TemporaryDirectory() if key else None
+    if key:
+        # The key goes in a private file, never on the command line (gen.log).
+        key_file = Path(key_dir.name) / 'noise.key'
+        key_file.write_text(key + '\n')
+        key_file.chmod(0o600)
+        cmd += ['--noise-key-file', str(key_file)]
     # Threads of the LiDAR ray tracer (TBB) and of Mesa's software renderer
     # (llvmpipe, if used) within the job's cores:
     env = dict(os.environ, MVSIM_LIO_RIG=str(ROOT / 'rigs' / f'{rig}.rig.xml'),
@@ -194,8 +251,11 @@ def run_one(world, traj, variant, out_dir, work_dir, cores, force, labels=False,
         r = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env)
         dt = time.time() - t0
         f.write(f'\n# exit code {r.returncode}, wall time {dt:.1f} s\n')
+    if key_dir:
+        key_dir.cleanup()
     if r.returncode != 0:
         return f'{world}/{traj}/{variant}: FAILED (see {log})'
+    drop_labels(odir, variant, drop)
     if pack:
         pack_images(odir, variant)
     return f'{world}/{traj}/{variant}: OK in {dt:.0f} s, {rawlog.stat().st_size / 1e6:.0f} MB'
@@ -231,14 +291,20 @@ def main():
                     help='store the per-point "label" and "instance" fields (tools/mvsim_lio/labels.py)')
     ap.add_argument('--pack-images', action='store_true',
                     help='move the camera images of each render into one <variant>_Images.tar')
+    ap.add_argument('--root', default=str(ROOT), help='tree with the worlds/ to render')
+    ap.add_argument('--drop-labels', default='',
+                    help='comma-separated sensor labels to remove from each rawlog after rendering')
     a = ap.parse_args()
+    global WORLDS
+    WORLDS = Path(a.root).resolve() / 'worlds'
+    drop = [x for x in a.drop_labels.split(',') if x]
 
     if not shutil.which(GEN):
         sys.exit(f'{GEN} not found')
     # Without --worlds: the worlds of the hosted set (a world.py with
     # HOSTED = False is rendered only when named).
     worlds = a.worlds.split(',') if a.worlds else [
-        w for w in sorted(p.parent.name for p in (ROOT / 'worlds').glob('*/world.xml'))
+        w for w in sorted(p.parent.name for p in WORLDS.glob('*/world.xml'))
         if getattr(world_module(w), 'HOSTED', True)]
     seqs = list_sequences(worlds)
     if a.trajs:
@@ -250,7 +316,7 @@ def main():
     for w, t in seqs:
         (work_dir / w).mkdir(parents=True, exist_ok=True)
         (out_dir / w / t).mkdir(parents=True, exist_ok=True)
-        src = ROOT / 'worlds' / w / 'trajectories' / f'{t}.tum'
+        src = WORLDS / w / 'trajectories' / f'{t}.tum'
         dense = work_dir / w / f'{t}.dense.tum'
         if a.force or not dense.exists() or dense.stat().st_mtime < src.stat().st_mtime:
             todo.append((densify.write_dense, src, dense))
@@ -266,7 +332,8 @@ def main():
     def task(args):
         cores = pool.get()
         try:
-            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels, a.pack_images, a.draw)
+            msg = run_one(*args, out_dir, work_dir, cores, a.force, a.labels, a.pack_images, a.draw,
+                          drop)
         finally:
             pool.put(cores)
         print(msg, flush=True)

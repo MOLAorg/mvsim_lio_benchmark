@@ -28,6 +28,15 @@ Small C++ tools for checking, maintaining and exporting the rawlogs.
   sensor label and stamp, in order). Splicing a sequence's own GNSS back
   gives a byte-identical rawlog.
 
+- `drop-streams IN.rawlog OUT.rawlog LABEL...`: copies `IN` without the
+  observations of the sensors `LABEL...`; every other object is copied
+  unchanged (with no match, the output is identical to the input).
+  `generate.py --drop-labels` runs it.
+
+- `rawlog-summary IN.rawlog`: prints as JSON the observation count per sensor
+  label and class, any other object classes, and per label the point fields,
+  IMU data slots and GNSS message types: for checks of what a release holds.
+
 - `rawlog-to-text [--no-points] IN.rawlog OUT_DIR [COMPRESS_CMD [EXT]]`:
   exports a rawlog to the plain-text tables of the Hub copy (`lidar.txt`,
   `sweeps.txt`, `imu.txt`, `odometry.txt`, `extrinsics.yaml`; format in
